@@ -7,7 +7,7 @@ Run the commands from the repository root. The game has no dependency on the CHG
 - Python 3.10 or later with Pillow and NumPy. The release used Python 3.12, Pillow 13.0.0 and NumPy 2.3.5.
 - AVR GCC with avr-libc, avr-size and avr-objcopy on PATH. The release used Arduino’s 7.3.0-atmel3.6.1-arduino7 toolchain. The Windows build helper also checks the Arduino15 folder.
 - Arduboy2, the Arduino core and Leonardo variant are under [deps](deps).
-- An optional C++11 compiler for the native state machine tests, C++17 for the Ardens tests and FFmpeg for rendering the launch video.
+- An optional C++11 compiler for the native state machine tests and C++17 for the Ardens tests.
 
 ## Release commands
 
@@ -61,7 +61,7 @@ python tools/review.py
 python tools/gallery.py
 ```
 
-The host build uses the same renderer and game logic with an in-memory flash device. It checks both answers to every journal entry, 85 consecutive writes, a damaged save, three careers, both endings at The Dalles and a lost party. Its staged captures let the gallery and trailer show places and incidents without relying on a random trip. The native host uses wider integers and may produce a different sequence of events from AVR.
+The host build uses the same renderer and game logic with an in-memory flash device. It checks both answers to every journal entry, 85 consecutive writes, a damaged save, three careers, both endings at The Dalles and a lost party. Its staged captures let the gallery show places and incidents without relying on a random trip. The native host uses wider integers and may produce a different sequence of events from AVR.
 
 Follow [the Ardens instructions](tools/tests/README.md) to verify the actual AVR programs. After running the two full routes with the default test output folder and building the packages, run:
 
@@ -71,6 +71,6 @@ python tools/tests/cartridge.py
 
 This unpacks the first binary of each downloadable file, patches its flash vectors for a different data location, runs a fixed camp replay and compares all 8 KiB of saves against the original run. No hardware is written by any test.
 
-## Promo material
+## Gallery
 
-The generated assets under docs include [a vertical H.264 short](docs/CascadePathFX.mp4), a still, an animated header, gameplay GIFs and a 1280×640 social preview. To regenerate the trailer, run the native capture above and then `python tools/reel.py`. It needs ffmpeg with libx264, plus the local Windows fonts Impact, Georgia Bold and Consolas Bold. Set FONT_DIR for another font folder. The central 1024×512 frame is an integer enlargement of the 128×64 framebuffer. The colored poster around it and the edited mix of in-game cues are presentation elements.
+The gallery script generates the animated header, gameplay GIFs, journal screenshots and a 1280×640 social preview in `docs/`.

@@ -14,7 +14,7 @@
 [![Display](https://img.shields.io/badge/OLED-128%20%C3%97%2064-black)](#the-camera)
 [![Game](https://img.shields.io/badge/AVR-25892%20bytes-925931)](BUILDING.md)
 
-**[Download the game](https://github.com/bateske/CascadePathFX/releases/latest)** · **[Watch the vertical trailer](https://github.com/bateske/CascadePathFX/releases/download/v1.0.0/CascadePathFX.mp4)**
+**[Download the game](https://github.com/bateske/CascadePathFX/releases/latest)**
 
 [Install](#installation) · [Controls](#controls) · [The journey](#the-journey) · [Songbook](docs/MUSIC.md) · [Trail notes](docs/HISTORY.md) · [Build](BUILDING.md)
 

@@ -46,5 +46,5 @@ paths=['CascadePathFX.arduboy','CascadePathFX-FXC-Mini.arduboy']
 package(paths[0],firmware)
 package(paths[1],firmware[1:])
 with (b/'SHA256SUMS.txt').open('w',encoding='ascii',newline='\n') as f:
-    for p in [b/x for x in paths]+[Path('docs/CascadePathFX.mp4')]:
-        if p.exists():f.write(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.name+'\n')
+    for name in paths:
+        f.write(hashlib.sha256((b/name).read_bytes()).hexdigest()+'  '+name+'\n')
