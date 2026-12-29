@@ -44,4 +44,7 @@ for name,cs in targets:
     assert text+data<=28672 and data+bss<2200
     code=subprocess.check_output(['avr-objdump','-d',path+'.elf'],text=True)
     assert not re.search(r'\tr?jmp\t.*<__tablejump2__>',code),'jump table in '+path+'.elf'
+    # C before A, or the speaker is silent on a real board. The emulator in tools/tests does not notice.
+    timer4=[int(x,16) for x in re.findall(r'\bsts\s+0x0*([cC][012]),',code)]
+    assert timer4[-3:]==[0xc2,0xc0,0xc1],f'Timer 4 is set up in the wrong order: {[hex(x) for x in timer4]}'
     run('avr-objcopy','-O','ihex','-R','.eeprom',path+'.elf',path+'.hex')

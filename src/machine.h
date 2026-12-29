@@ -135,11 +135,13 @@ static void startTimers(){
     memset(pcm,128,sizeof pcm);
     ATOMIC_BLOCK(ATOMIC_RESTORESTATE){
         TCCR4B=0;
-        TCCR4A=_BV(COM4A0)|_BV(PWM4A);
         TCCR4C=TCCR4D=TCCR4E=0;
         TC4H=0;OCR4C=255;
         TC4H=0;OCR4A=128;
         TC4H=0;TCNT4=0;
+        // The top bits of C are the same bits as in A. Clearing C after this
+        // line would take the speaker off the timer, without a sound to tell.
+        TCCR4A=_BV(COM4A0)|_BV(PWM4A);
         TCCR4B=_BV(CS40);
         TCCR3B=TCCR3A=0;
         TCNT3=0;OCR3A=1999;
