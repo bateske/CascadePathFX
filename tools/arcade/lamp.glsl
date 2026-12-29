@@ -1,4 +1,4 @@
-// LAMPLIGHT. What every picture of the arcade shares: the camera, the inks, the wood and the lamp.
+// LAMPLIGHT. What every picture of the arcade shares: the camera, the inks and the lamp.
 // Include core.glsl, march.glsl and then this. A picture defines
 //     void scene(vec3 p);          the models, with put(distance, material, coordinates)
 //     vec4 paint(vec2 at);         the colour at a pixel, x right, y down, and EDGE
@@ -50,32 +50,6 @@ vec3  under(const int ink[5],int t){return hex(ink[clamp(t,0,4)]);}          // 
 
 // How brightly a lamp of strength k (reach in metres) lights p.
 float lamp(vec3 p,vec3 n,vec3 at,float k){vec3 l=at-p;float d2=dot(l,l);return sat(dot(n,l)/sqrt(d2))*k*k/(k*k+d2)*(1.-dark(p+n*.004,at));}
-
-// ---- wood --------------------------------------------------------------
-// Grain on a board. x runs along it, y across, both in metres. Returns the darkness of
-// the grain: 0 none, 1 a clean dark line. Knots bend the lines round them.
-float grain(vec2 p,float seed,float px){
-    p+=seed*vec2(3.7,1.3);
-    vec2 cell=vec2(.62,.21),k=floor(p/cell);float bend=0.,eye=9.;
-    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
-        vec2 c=k+vec2(i,j);if(hash(c+seed)>.23)continue;
-        vec2 o=(c+.25+.5*hash2(c+7.*seed))*cell,q=(p-o)/vec2(.055,.019);
-        float r=length(q);bend+=.034*sign(q.y+1e-4)*exp(-r*.55);eye=min(eye,r);
-    }
-    float y=p.y+bend+.014*(noise(vec2(p.x*1.9,p.y*9.))-.5)+.005*(noise(vec2(p.x*7.,p.y*30.))-.5);
-    float w=y/.0125,i=floor(w),f=abs(fract(w)-.5);
-    float wide=mix(.05,.30,hash(i+seed*17.))*smoothstep(.20,.62,noise(vec2(p.x*2.3+i*5.7,i*3.1)));
-    float line=step(f,max(wide,0.))*step(.03,wide)*step(px*1.2,.0125*wide*2.);
-    float ring=step(eye,.62)+step(abs(eye-1.18),.17);
-    return max(line,min(ring,1.));
-}
-// A board: rounded a little, never quite straight. h is half its size, x its length.
-float board(vec3 p,vec3 h,float seed){
-    p.y+=.006*(noise(p.x*2.1+seed*9.)-.5)+.004*(noise(p.x*9.+seed*5.)-.5);
-    return sdBox(p,h-.004)-.004-.0012*noise(p.xy*vec2(14.,90.)+seed*31.);
-}
-// A nail head at a. Bent over now and then.
-float nail(vec3 p,vec3 a,float r){p-=a;return max(length(p*vec3(1,1,1.9))-r,-p.z*0.-.02);}
 
 // ---- signs -------------------------------------------------------------
 // Distance to the letters of sign i at uv (0..1, y down), in heights of the sign. Negative inside.

@@ -9,19 +9,19 @@
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://bateske.github.io/CascadePathFX/">
   <meta property="og:title" content="Play Cascade Path FX">
-  <meta property="og:description" content="Independence to Oregon City, 1848, on an arcade machine a carpenter built sixty years early.">
-  <meta property="og:image" content="https://bateske.github.io/CascadePathFX/arcade/card.png">
+  <meta property="og:description" content="Independence to Oregon City, 1848. The whole game in your browser, on an arcade machine made of wood.">
+  <meta property="og:image" content="https://bateske.github.io/CascadePathFX/arcade/card.png?v=1.1.1">
   <meta property="og:image:alt" content="A wooden arcade cabinet running Cascade Path FX in an old saloon">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://bateske.github.io/CascadePathFX/">
-  <link rel="icon" type="image/webp" href="arcade/icon.webp?v=1.1.0">
-  <link rel="preload" href="arcade/CascadeWood.woff?v=1.1.0" as="font" type="font/woff" crossorigin>
-  <link rel="preload" href="arcade/front.webp?v=1.1.0" as="image" type="image/webp" media="(min-aspect-ratio: 1/1)">
-  <link rel="preload" href="arcade/front-tall.webp?v=1.1.0" as="image" type="image/webp" media="(max-aspect-ratio: 9999/10000)">
-  <link rel="preload" href="arcade/door-left.webp?v=1.1.0" as="image" type="image/webp">
-  <link rel="preload" href="arcade/door-right.webp?v=1.1.0" as="image" type="image/webp">
-  <link rel="preload" href="arcade/plank.webp?v=1.1.0" as="image" type="image/webp">
-  <link rel="stylesheet" href="arcade/saloon.css?v=1.1.0">
+  <link rel="icon" type="image/webp" href="arcade/icon.webp?v=1.1.1">
+  <link rel="preload" href="arcade/CascadeWood.woff?v=1.1.1" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="arcade/front.webp?v=1.1.1" as="image" type="image/webp" media="(min-aspect-ratio: 1/1)">
+  <link rel="preload" href="arcade/front-tall.webp?v=1.1.1" as="image" type="image/webp" media="(max-aspect-ratio: 9999/10000)">
+  <link rel="preload" href="arcade/door-left.webp?v=1.1.1" as="image" type="image/webp">
+  <link rel="preload" href="arcade/door-right.webp?v=1.1.1" as="image" type="image/webp">
+  <link rel="preload" href="arcade/plank.webp?v=1.1.1" as="image" type="image/webp">
+  <link rel="stylesheet" href="arcade/saloon.css?v=1.1.1">
 </head>
 <body>
   <div class="stage room" aria-hidden="true"></div>
@@ -49,12 +49,12 @@
   <main>
     <section id="splash" aria-label="Outside the saloon">
       <div class="hanging">
-        <h1><i class="rope"></i><i class="rope"></i><img src="arcade/sign.webp?v=1.1.0" width="1500" height="700" alt="Cascade Path FX" fetchpriority="high"></h1>
+        <h1><i class="rope"></i><i class="rope"></i><img src="arcade/sign.webp?v=1.1.1" width="1500" height="700" alt="Cascade Path FX" fetchpriority="high"></h1>
         <div class="under">
           <i class="rope"></i><i class="rope"></i>
           <button id="start" disabled><span>Hitching the oxen</span></button>
         </div>
-        <p id="credit" role="status">Nine megabytes, by ox</p>
+        <p id="credit" role="status"></p>
       </div>
       <noscript><p class="paper">The doors are stuck. This page needs JavaScript and WebGL 2. The game itself can be downloaded below.</p></noscript>
     </section>
@@ -67,12 +67,12 @@
     <section id="machine" aria-label="The arcade machine" inert>
       <div class="legs"></div>
       <picture>
-        <source media="(max-aspect-ratio: 4/5)" srcset="arcade/cabinet-tall.webp?v=1.1.0" width="1200" height="1548">
-        <img class="cabinet" src="arcade/cabinet.webp?v=1.1.0" width="1500" height="1560" fetchpriority="low" alt="An arcade cabinet built by hand from planks, nails and rope, with oil lamps, a slot for pelts and a sign: Please do not shoot the machine.">
+        <source media="(max-aspect-ratio: 4/5)" srcset="arcade/cabinet-tall.webp?v=1.1.1" width="1200" height="1548">
+        <img class="cabinet" src="arcade/cabinet.webp?v=1.1.1" width="1500" height="1560" fetchpriority="low" alt="A plain arcade cabinet built from wooden planks.">
       </picture>
       <div class="screen">
-        <script src="arcade/saloon.js?v=1.1.0" onerror="credit.textContent='The page did not arrive whole. Reload it to try again.'"></script>
-        <iframe id="player" title="Cascade Path FX, running in the Ardens emulator" src="arcade/player.html?v=1.1.0" allow="autoplay" tabindex="-1"></iframe>
+        <script src="arcade/saloon.js?v=1.1.1" onerror="credit.textContent='The page did not arrive whole. Reload it to try again.'"></script>
+        <iframe id="player" title="Cascade Path FX, running in the Ardens emulator" src="arcade/player.html?v=1.1.1" allow="autoplay" tabindex="-1"></iframe>
       </div>
       <div class="deck">
         <div id="stick" role="img" aria-label="Stick. Drag it to choose, steer and aim, or use the arrow keys."></div>
@@ -81,7 +81,6 @@
         <button class="action" id="buttonB" aria-label="B • Camp, back" title="B (X)"></button>
         <div class="tags" aria-hidden="true">
           <kbd class="way"><svg viewBox="0 0 88 16"><path d="M0 8 8 1v14zM22 11h16l-8-9zM50 5h16l-8 9zM80 1l8 7-8 7z"/></svg></kbd>
-          <kbd class="ring">Ring to pause</kbd>
           <kbd class="z">Z</kbd>
           <kbd class="x">X</kbd>
         </div>
@@ -113,7 +112,7 @@
       <p>A or B skips a film. On a touch screen, drag the stick and tap the buttons.</p>
       <p>Your trip is kept in this browser at every landmark, and when you choose Save in camp.</p>
       <p class="keys">P pauses, M mutes and F fills the screen.</p>
-      <p class="small">Machine by J. Carpenter &amp; Son. Works by <a href="https://github.com/tiberiusbrown/Ardens/releases/tag/v0.25.16" target="_blank" rel="noopener">Ardens</a>, <a href="arcade/vendor/LICENSE.txt" target="_blank" rel="noopener">MIT license</a>.</p>
+      <p class="small">Runs on <a href="https://github.com/tiberiusbrown/Ardens/releases/tag/v0.25.16" target="_blank" rel="noopener">Ardens</a>, <a href="arcade/vendor/LICENSE.txt" target="_blank" rel="noopener">MIT license</a>.</p>
     </div>
     <button id="back" autofocus>Back</button>
   </dialog>

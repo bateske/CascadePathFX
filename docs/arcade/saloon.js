@@ -15,7 +15,7 @@
   const LEVEL = { enter: .18, ring: .1, again: .1, knock: .15 }; // The game itself reaches .30.
   const clips = {};
   let voice;
-  fetch('arcade/sounds.bin?v=1.1.0').then(async response => {
+  fetch('arcade/sounds.bin?v=1.1.1').then(async response => {
     if (!response.ok) return;
     const raw = await response.arrayBuffer();
     const head = new DataView(raw);
@@ -61,7 +61,6 @@
       }
       body.classList.add('ready');
       start.firstElementChild.textContent = 'Press start';
-      credit.textContent = 'Free play. Drinks extra.';
       start.disabled = false;
     },
     error(message) {
@@ -174,8 +173,7 @@
     function showGuide() {
       byId('guideTitle').textContent = playing ? 'Paused' : 'How to play';
       byId('back').textContent = playing ? 'Resume' : 'Back';
-      byId('lead').textContent = playing ? 'The oxen are glad of the rest.' :
-        'Five travelers, one wagon and at least 1,871 miles to Oregon City. Feed everyone.';
+      byId('lead').hidden = playing;
       guide.showModal();
       guide.querySelector('.bill').scrollTop = 0;
       syncPause();
@@ -231,6 +229,13 @@
       label(sound, muted, muted ? 'Turn sound on' : 'Mute sound', 'M');
     });
     bell.addEventListener('click', showGuide);
+    // While a thumb holds the stick, or has just left it, a browser may not make a click
+    // of another finger's tap. So the bell listens to the finger itself.
+    bell.addEventListener('touchend', event => {
+      if (!active()) return;
+      event.preventDefault(); // Or the click would follow and land on the sheet.
+      showGuide();
+    });
     byId('help').addEventListener('click', showGuide);
     byId('back').addEventListener('click', () => guide.close());
     guide.addEventListener('close', () => {

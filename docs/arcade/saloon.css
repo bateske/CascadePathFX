@@ -2,7 +2,7 @@
    no blur anywhere, and a gradient here is only ever a row of steps. */
 @font-face {
   font-family: "Cascade Wood";
-  src: url("CascadeWood.woff?v=1.1.0") format("woff");
+  src: url("CascadeWood.woff?v=1.1.1") format("woff");
   font-display: swap;
 }
 :root {
@@ -10,13 +10,13 @@
   --ink: #120a06;
   --oak: #472713;
   --pine: #8a5526;
-  --edge: #b87a3b;
   --brass: #e0aa3e;
   --lamp: #ffcf6b;
   --cream: #f6e7c1;
   --barn: #b23a22;
   --wood: "Cascade Wood", Rockwell, "Rockwell Nova", Georgia, serif;
   --pad: clamp(12px, 2.6vmin, 34px);
+  --dusk: .55;    /* how dark the room gets behind the machine */
   /* The stage covers the window like a picture that is 16:9. Everything outdoors hangs on it. */
   --W: max(100vw, 177.78vh);
   --H: max(100vh, 56.25vw);
@@ -64,19 +64,13 @@ img { display: block; pointer-events: none; -webkit-user-drag: none; }
   height: var(--H);
   pointer-events: none;
 }
-/* Where the room is seen from: --far through the doorway, --near once we stand in it. */
-.room {
-  --far: none;
-  --near: scale(1.07);
-  background: #1c100a url("room.webp?v=1.1.0") center / 100% 100% no-repeat;
-  transform: var(--far);
-}
+.room { background: #1c100a url("room.webp?v=1.1.1") center / 100% 100% no-repeat; }
 .shade, main, #splash { position: absolute; inset: 0; }
 .shade { background: var(--ink); opacity: 0; pointer-events: none; }
 main { overflow: hidden; }
 .outside { z-index: 2; transform-origin: 50% 58%; }
 .front, .doorway { position: absolute; inset: 0; }
-.front { background: url("front.webp?v=1.1.0") center / 100% 100% no-repeat; }
+.front { background: url("front.webp?v=1.1.1") center / 100% 100% no-repeat; }
 .doorway { perspective: calc(var(--W)*.8); perspective-origin: 50% 40%; }
 .door {
   position: absolute;
@@ -85,8 +79,8 @@ main { overflow: hidden; }
   aspect-ratio: 720/1000;
   background: center / 100% 100% no-repeat;
 }
-.left { left: 28%; transform-origin: 0 50%; background-image: url("door-left.webp?v=1.1.0"); --in: 1; }
-.right { right: 28%; transform-origin: 100% 50%; background-image: url("door-right.webp?v=1.1.0"); --in: -1; }
+.left { left: 28%; transform-origin: 0 50%; background-image: url("door-left.webp?v=1.1.1"); --in: 1; }
+.right { right: 28%; transform-origin: 100% 50%; background-image: url("door-right.webp?v=1.1.1"); --in: -1; }
 
 /* ---- the sign on its ropes, and the board you press */
 #splash { z-index: 3; }
@@ -111,7 +105,7 @@ h1 img { position: relative; width: 100%; height: auto; }
   height: 60dvh;
   width: 3.2%;
   margin-left: -1.6%;
-  background: url("rope.webp?v=1.1.0") bottom / 100% auto repeat-y;
+  background: url("rope.webp?v=1.1.1") bottom / 100% auto repeat-y;
 }
 h1 .rope:nth-child(1) { left: 18%; }
 h1 .rope:nth-child(2) { left: 82%; }
@@ -130,7 +124,7 @@ h1 .rope:nth-child(2) { left: 82%; }
   width: max(68%, 230px);
   aspect-ratio: 900/210;
   container-type: inline-size;
-  background: url("plank.webp?v=1.1.0") top / 100% 200% no-repeat;
+  background: url("plank.webp?v=1.1.1") top / 100% 200% no-repeat;
   color: var(--ink);
 }
 #start::before {
@@ -138,8 +132,8 @@ h1 .rope:nth-child(2) { left: 82%; }
   position: absolute;
   inset: 0;
   background: linear-gradient(90deg, transparent var(--loaded, 0%), #120a06b8 0);
-  -webkit-mask: url("plank.webp?v=1.1.0") top / 100% 200% no-repeat;
-  mask: url("plank.webp?v=1.1.0") top / 100% 200% no-repeat;
+  -webkit-mask: url("plank.webp?v=1.1.1") top / 100% 200% no-repeat;
+  mask: url("plank.webp?v=1.1.1") top / 100% 200% no-repeat;
 }
 #start span {
   position: absolute;
@@ -157,7 +151,7 @@ h1 .rope:nth-child(2) { left: 82%; }
 :is(.ready, .failed) #start span { font-size: 11cqw; background: none; color: inherit; }
 #start:enabled:active { background-position: bottom; }
 #start:enabled:active span { translate: 0 1.2cqw; }
-.paper, #credit {
+.paper, #credit:not(:empty) {
   position: relative;
   background: var(--cream);
   color: #2a160b;
@@ -167,9 +161,9 @@ h1 .rope:nth-child(2) { left: 82%; }
   text-align: center;
   text-wrap: balance;
 }
-/* A slip of paper on a nail, stuck to the board above it. */
-#credit { margin-top: -.45em; rotate: -1.2deg; max-width: min(88vw, 20em); line-height: 1.15; padding-top: .85em; }
-#credit::before {
+/* A slip of paper on a nail, stuck to the board above it. It is only there when something went wrong. */
+#credit:not(:empty) { margin-top: -.45em; rotate: -1.2deg; max-width: min(88vw, 20em); line-height: 1.15; padding-top: .85em; }
+#credit:not(:empty)::before {
   content: "";
   position: absolute;
   left: 49%;
@@ -223,7 +217,15 @@ b { color: var(--lamp); font-weight: inherit; }
 #sound:disabled { cursor: default; opacity: .65; }
 @media (hover: hover) {
   nav button:hover, header a:hover, footer a:hover { color: var(--lamp); }
+  .playing :is(#help, #sound, #full):hover { opacity: 1; }
 }
+/* Next to the game there is nothing to read, and the three buttons keep quiet until they are wanted. */
+.playing :is(.brand, footer, #help span) { display: none; }
+.playing header { justify-content: flex-end; }
+.playing nav { gap: 0; }
+.playing :is(#help, #sound, #full) { width: 42px; height: 42px; padding: 0; background: none; border: none; box-shadow: none; opacity: .45; }
+.playing :is(#help, #sound, #full):is(:focus-visible, :active) { opacity: 1; }
+.playing nav svg { width: 18px; height: 18px; }
 
 /* ---- the machine. The measures are those of the picture, so the game sits in its frame. */
 #machine {
@@ -252,7 +254,7 @@ b { color: var(--lamp); font-weight: inherit; }
   bottom: 0;
   width: 11.6cqw;
   /* A second length hangs behind the first, for the moment they are seen whole from the door. */
-  --post: url("post.webp?v=1.1.0");
+  --post: url("post.webp?v=1.1.1");
   background: var(--post) 0 0 / 200% auto no-repeat, var(--post) 0 53cqw / 200% auto no-repeat;
 }
 .legs::after { right: -2cqw; background-position: 100% 0, 100% 53cqw; }
@@ -295,7 +297,7 @@ b { color: var(--lamp); font-weight: inherit; }
 #stick {
   --x: 0; --y: 0; --x0: 23.5; --y0: 85; --w: 25;
   translate: -50% -62%;
-  background-image: url("stick.webp?v=1.1.0");
+  background-image: url("stick.webp?v=1.1.1");
   background-size: 300% 300%;
   background-position: calc((var(--x) + 1)*50%) calc((var(--y) + 1)*50%);
   cursor: grab;
@@ -303,40 +305,28 @@ b { color: var(--lamp); font-weight: inherit; }
 #stick:active { cursor: grabbing; }
 .action, #pause { background-size: 200% 100%; background-position: 0 0; }
 .held, #pause:active { background-position: 100% 0; }
-#buttonA { --x0: 60.5; --y0: 88; --w: 15; background-image: url("button-a.webp?v=1.1.0"); }
-#buttonB { --x0: 76.5; --y0: 84.5; --w: 15; background-image: url("button-b.webp?v=1.1.0"); }
-#pause { --x0: 43.5; --y0: 85.5; --w: 11; background-image: url("bell.webp?v=1.1.0"); }
+#buttonA { --x0: 60.5; --y0: 88; --w: 15; background-image: url("button-a.webp?v=1.1.1"); }
+#buttonB { --x0: 76.5; --y0: 84.5; --w: 15; background-image: url("button-b.webp?v=1.1.1"); }
+#pause { --x0: 43.5; --y0: 85.5; --w: 11; background-image: url("bell.webp?v=1.1.1"); }
 .deck > button:focus-visible { border-radius: 50%; outline-offset: 0; box-shadow: 0 0 0 7px var(--ink); }
-.tags kbd {
-  position: absolute;
-  top: 96.8%;
-  translate: -50% -50%;
-  background: var(--cream);
-  color: #2a160b;
-  font: 2.5cqw/1 var(--wood);
-  padding: .45cqw 1.1cqw .5cqw;
-  box-shadow: 0 0 0 .2cqw var(--ink), .45cqw .5cqw 0 .2cqw #120a06b0;
-  white-space: nowrap;
-}
-.way { left: 23.5%; rotate: -1deg; }
-.way svg { display: block; width: 11.5cqw; height: 2.1cqw; fill: currentColor; margin: .2cqw 0; }
-.tags .ring { left: 43.5%; rotate: .8deg; font-size: 1.95cqw; }
-.z { left: 60.5%; rotate: 1.5deg; }
-.x { left: 76.5%; rotate: -1.5deg; }
+/* The keys, painted small on the lip. */
+.tags kbd { position: absolute; top: 96.8%; translate: -50% -50%; color: #b8935a; font: 2.2cqw/1 var(--wood); }
+.way { left: 23.5%; }
+.way svg { display: block; width: 8.8cqw; height: 1.6cqw; fill: currentColor; }
+.z { left: 60.5%; }
+.x { left: 76.5%; }
 
 /* Where fingers play there are no keys to name. */
 @media (hover: none) and (pointer: coarse) {
-  .way, .z, .x, .bill kbd, .keys { display: none !important; }
+  .tags, .bill kbd, .keys { display: none !important; }
 }
 
 /* ---- walking in */
-.playing .shade { opacity: .43; transition: opacity .5s .3s; }
-.playing .room { transform: var(--near); animation: nearer 1s cubic-bezier(.3,.1,.2,1); }
+.playing .shade { opacity: var(--dusk); transition: opacity .5s .3s; }
 .playing .door { animation: swing .8s cubic-bezier(.3,.6,.4,1) both; }
 .playing .outside { animation: through .85s .18s cubic-bezier(.6,.05,.75,.7) both; }
 .playing .hanging { animation: under .42s cubic-bezier(.6,0,.9,.6) both; }
 .playing #machine { opacity: 1; pointer-events: auto; animation: meet .95s cubic-bezier(.45,.05,.25,1) both; }
-@keyframes nearer { from { transform: var(--far); } }
 @keyframes swing {
   45% { transform: rotateY(calc(var(--in)*112deg)); }
   70% { transform: rotateY(calc(var(--in)*88deg)); }
@@ -387,7 +377,7 @@ dialog[open] {
   flex-direction: column;
   align-items: center;
   padding: 50px calc(var(--paper)*.11) 42px;
-  background: url("handbill.webp?v=1.1.0") center / 100% 100% no-repeat, linear-gradient(#ead7a8, #ead7a8) center / 86% 90% no-repeat;
+  background: url("handbill.webp?v=1.1.1") center / 100% 100% no-repeat, linear-gradient(#ead7a8, #ead7a8) center / 86% 90% no-repeat;
 }
 dialog::backdrop { background: #120a06b8; }
 h2 { font: 400 34px/1 var(--wood); color: #8c2413; text-align: center; margin-bottom: .3em; }
@@ -419,42 +409,34 @@ dialog :is(button, a):focus-visible { outline-color: #2a160b; box-shadow: none; 
     --H: max(100vh, 177.78vw);
     --W: max(100vw, 56.25dvh);
     --H: max(100dvh, 177.78vw);
+    --dusk: .68;
   }
-  .room { background-image: url("room-tall.webp?v=1.1.0"); }
-  .front { background-image: url("front-tall.webp?v=1.1.0"); }
+  .room { background-image: url("room-tall.webp?v=1.1.1"); }
+  .front { background-image: url("front-tall.webp?v=1.1.1"); }
   .door { top: 46%; width: 34%; }
   .left { left: 16%; }
   .right { right: 16%; }
   .hanging {
     --doors: calc(50dvh - var(--H)*.04);
     --head: max(66px, env(safe-area-inset-top) + 56px);
-    --sign: min(88vw, (var(--doors) - var(--head))/.74);
-    top: calc(var(--head) + (var(--doors) - var(--head) - var(--sign)*.74)/2);
+    --sign: min(88vw, (var(--doors) - var(--head))/.7);
+    top: calc(var(--head) + (var(--doors) - var(--head) - var(--sign)*.7)/2);
   }
   .under { --drop: calc(var(--sign)*.05); }
-  /* The card table is nearer than the machine, so the posts end behind its rim. */
-  .legs { height: calc(50dvh - var(--at) + 1.3cqw - var(--H)*.36); }
 }
-/* On a phone the title hangs right in front of the ox. Seen a little lower, only his back shows above it. */
-@media (max-aspect-ratio: 13/20) {
-  .room { --far: translateY(-8.2%) scale(1.04); }
+/* Very wide windows cut the room above and below. Inside, look up from the lamplight on the floor. */
+@media (min-aspect-ratio: 16/9) {
+  .playing .room { transform: translateY(calc((var(--H) - 100dvh)/2)); transition: transform 1s cubic-bezier(.3,.1,.2,1); }
 }
-/* 4:3: less of the room shows beside the machine, so everything in it stands closer. */
-@media (max-aspect-ratio: 1599/1000) and (min-aspect-ratio: 1/1) {
-  .room { background-image: url("room-near.webp?v=1.1.0"); }
-}
-/* Very wide windows cut the room above and below. Look up a little, or the signs lose their heads. */
-@media (min-aspect-ratio: 2/1) {
-  .room { --near: translateY(7%) scale(1.07); }
-}
+/* Nothing fits beside the machine here, so it starts under the buttons. */
 @media (max-aspect-ratio: 7/5) {
   #machine { width: min(96vw, (100vh - 70px)*.9615); width: min(96vw, (100dvh - 70px)*.9615); }
 }
 /* Phones and tablets held upright get a deeper deck for two thumbs. */
 @media (max-aspect-ratio: 4/5) {
   #machine {
-    --tall: min(96vw, (100dvh - 122px)*.7752);
-    --at: calc(56px + (100dvh - 122px - var(--tall)*1.29)*.3);
+    --tall: min(96vw, (100dvh - 66px)*.7752);
+    --at: calc((100dvh - 66px - var(--tall)*1.29)*.5);
     width: var(--tall);
     aspect-ratio: 1200/1548;
   }
@@ -463,25 +445,14 @@ dialog :is(button, a):focus-visible { outline-color: #2a160b; box-shadow: none; 
   #pause { --x0: 50; --y0: 67; --w: 14; }
   #buttonA { --x0: 62.5; --y0: 85; --w: 21; }
   #buttonB { --x0: 84; --y0: 74; --w: 21; }
-  .tags kbd { top: 97.2%; font-size: 3.2cqw; }
+  .tags kbd { top: 97.2%; font-size: 2.8cqw; }
   .way { left: 23%; }
-  .tags .ring { left: 50%; top: 74.5%; font-size: 2.6cqw; }
   .z { left: 62.5%; }
   .x { left: 84%; }
 }
 @media (max-width: 480px), (max-height: 520px) {
   #help span { display: none; }
   #help { width: max(1.9em, 42px); padding: 0; }
-}
-/* Nearly square: nothing fits beside the machine, so the links go under it. */
-@media (max-aspect-ratio: 6/5) and (min-aspect-ratio: 8001/10000) {
-  #help span { display: none; }
-  #help { width: max(1.9em, 42px); padding: 0; }
-  #machine { --at: 52px; width: min(94vw, (100vh - 122px)*.9615); width: min(94vw, (100dvh - 122px)*.9615); }
-}
-@media (max-aspect-ratio: 17/10) and (min-aspect-ratio: 4/5) {
-  .playing #help span { display: none; }
-  .playing #help { width: max(1.9em, 42px); padding: 0; }
 }
 
 /* ---- a phone on its side: the machine steps back and the controls go under the thumbs,
@@ -504,25 +475,26 @@ dialog :is(button, a):focus-visible { outline-color: #2a160b; box-shadow: none; 
     bottom: 2dvh;
     width: calc(var(--zone) - 6px);
     height: 72dvh;
-    background: url("wing.webp?v=1.1.0") 0 0 / 200% 100% no-repeat;
+    background: url("wing.webp?v=1.1.1") 0 0 / 200% 100% no-repeat;
   }
-  #machine .cabinet { clip-path: polygon(0 0, 100% 0, 100% 34%, 90.2% 34%, 90.2% 100%, 0 100%); }
+  #machine .cabinet { clip-path: polygon(0 0, 100% 0, 100% 34%, 90.2% 34%, 90.2% 100%, 9.8% 100%, 9.8% 34%, 0 34%); }
   .deck::before { left: var(--side); }
   .deck::after { right: var(--side); background-position: 100% 0; }
   #stick { left: calc(var(--side) + var(--zone)*.5 - 4px); top: 76dvh; width: min(var(--zone)*.98, 52dvh); }
   #buttonA { left: calc(100% - var(--side) - var(--zone)*.65); top: 77dvh; width: min(var(--zone)*.57, 30dvh); }
   #buttonB { left: calc(100% - var(--side) - var(--zone)*.38); top: 48dvh; width: min(var(--zone)*.57, 30dvh); }
   #pause { left: calc(var(--side) + var(--zone)*.27); top: 40dvh; width: 16dvh; }
-  .tags, .playing footer, .playing .brand span { display: none; }
-  /* Small enough to leave both lamps alone. */
+  .tags, .legs { display: none; }
+  /* Small enough to leave the lamp and the crest alone. */
   header { top: 6px; right: max(6px, env(safe-area-inset-right)); }
   nav { gap: 4px; }
   nav button, #help { width: 38px; height: 38px; min-height: 38px; }
+  .playing :is(#help, #sound, #full) { width: min(5vw, 42px); }
 }
 
 /* ---- full screen: only the game, and the controls where there are fingers to use them */
 .expanded.playing #machine { inset: 0; width: auto; aspect-ratio: auto; translate: none; }
-.expanded.playing :is(.cabinet, .legs, .deck, .tags, footer) { display: none; }
+.expanded.playing :is(.cabinet, .legs, .deck, .tags) { display: none; }
 .expanded.playing .shade { opacity: 1; }
 .expanded.playing .screen {
   --game: min(100vw, (100dvh - 62px)*2);
@@ -556,7 +528,7 @@ dialog :is(button, a):focus-visible { outline-color: #2a160b; box-shadow: none; 
     translate: -50% 0;
   }
   .expanded.playing :is(.cabinet, .legs) { display: block; }
-  .expanded.playing .shade { opacity: .6; }
+  .expanded.playing .shade { opacity: var(--dusk); }
   .expanded.playing .screen { left: 11%; top: 18.0233%; width: 78%; height: 30.2326%; }
   .expanded.playing #stick { left: 27%; top: 76%; width: 40%; }
   .expanded.playing #pause { left: 51%; top: 66%; width: 14%; }

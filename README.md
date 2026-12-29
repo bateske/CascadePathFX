@@ -38,9 +38,9 @@ Choose a banker, carpenter or farmer. Name all five travelers, pick a departure 
 
 ## The saloon
 
-<a href="https://bateske.github.io/CascadePathFX/"><img src="docs/arcade/card.png" width="100%" alt="A wooden arcade cabinet running the game in an old saloon, with an ox drinking at the bar"></a>
+<a href="https://bateske.github.io/CascadePathFX/"><img src="docs/arcade/card.png" width="100%" alt="A wooden arcade cabinet running the game in an old saloon"></a>
 
-[**Step inside**](https://bateske.github.io/CascadePathFX/) and play the whole game in your browser, on a cabinet that Jonah built from planks, nails and rope. It needs WebGL 2 and WebAssembly.
+[**Step inside**](https://bateske.github.io/CascadePathFX/) and play the whole game in your browser, on a cabinet that Jonah built from planks. It needs WebGL 2 and WebAssembly.
 
 Press **Enter** to walk in. The **arrow keys** are the D-pad, **Z** is A and **X** is B. On a touchscreen, drag the stick with one thumb and press the buttons with the other. **P** or the bell pauses, **M** mutes and **F** fills the screen. Your trip is saved in that browser on that device.
 
