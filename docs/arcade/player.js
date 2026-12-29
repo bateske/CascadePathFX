@@ -113,23 +113,32 @@
   async function download() {
     const response = await fetch('CascadePathFX.arduboy?v=1.1.0');
     if (!response.ok) throw new Error('HTTP ' + response.status);
+    // GitHub sends it compressed. A cartridge hardly shrinks, so the length still
+    // tells how far along we are, but only a plain file has exactly that many bytes.
     const size = Number(response.headers.get('Content-Length'));
-    if (!size || !response.body || response.headers.has('Content-Encoding')) {
+    const plain = size && !response.headers.has('Content-Encoding');
+    if (!response.body) {
       clearTimeout(watch); // Nothing will be heard until it is all there.
       return new Uint8Array(await response.arrayBuffer());
     }
-    const bytes = new Uint8Array(size);
+    const parts = [];
     const reader = response.body.getReader();
     let offset = 0;
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      bytes.set(value, offset);
+      parts.push(value);
       offset += value.length;
       wait();
-      if (!failed) cabinet.progress(offset / size * 0.95);
+      if (!failed && size) cabinet.progress(Math.min(offset / size, 1) * 0.95);
     }
-    if (offset !== size) throw new Error('Incomplete cartridge');
+    if (plain && offset !== size) throw new Error('Incomplete cartridge');
+    const bytes = new Uint8Array(offset);
+    offset = 0;
+    for (const part of parts) {
+      bytes.set(part, offset);
+      offset += part.length;
+    }
     return bytes;
   }
 

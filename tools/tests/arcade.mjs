@@ -24,19 +24,21 @@
 //   --missing NAME          answer 404 for one file
 //   --stall NAME            begin to send one file and never finish
 //   --slow KBPS             a bad line
+//   --zip                   compress the cartridge, as GitHub Pages does
 //   --flag X                hand X to Chrome or Edge, such as --flag --disable-3d-apis
 import http from 'node:http';
 import {spawn} from 'node:child_process';
 import {createReadStream, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import path from 'node:path';
+import {gzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 
-const args = process.argv.slice(2), opt = {browser: 'chrome', size: '1280x800', root: null, url: null, profile: null, missing: null, stall: null, slow: 0, flag: [], touch: false, reduced: false};
+const args = process.argv.slice(2), opt = {browser: 'chrome', size: '1280x800', root: null, url: null, profile: null, missing: null, stall: null, slow: 0, flag: [], touch: false, reduced: false, zip: false};
 let steps = '';
 while (args.length) {
   const a = args.shift();
-  if (a === '--touch' || a === '--reduced') opt[a.slice(2)] = true;
+  if (a === '--touch' || a === '--reduced' || a === '--zip') opt[a.slice(2)] = true;
   else if (a === '--flag') opt.flag.push(args.shift());
   else if (a.startsWith('--')) opt[a.slice(2)] = args.shift();
   else steps += (steps ? ';' : '') + a;
@@ -50,6 +52,14 @@ const server = http.createServer((q, s) => {
   let f = path.join(root, decodeURIComponent(new URL(q.url, 'http://x').pathname));
   if (existsSync(f) && statSync(f).isDirectory()) f = path.join(f, 'index.html');
   if (!f.startsWith(root) || !existsSync(f) || path.basename(f) === opt.missing) { s.writeHead(404); return s.end(); }
+  if (opt.zip && f.endsWith('.arduboy')) {
+    const all = gzipSync(readFileSync(f), {level: 1});
+    s.writeHead(200, {'Content-Type': 'application/octet-stream', 'Content-Length': all.length, 'Content-Encoding': 'gzip', 'Cache-Control': 'no-store'});
+    return (async () => {
+      for (let i = 0; i < all.length && !s.destroyed; i += 65536) { s.write(all.subarray(i, i+65536)); if (opt.slow) await sleep(65536/opt.slow); }
+      s.end();
+    })().catch(() => s.destroy());
+  }
   s.writeHead(200, {'Content-Type': TYPES[f.split('.').pop()] || 'application/octet-stream', 'Content-Length': statSync(f).size, 'Cache-Control': 'no-store'});
   if (path.basename(f) === opt.stall) return s.write(Buffer.alloc(1000));
   if (!opt.slow) return createReadStream(f).pipe(s);
