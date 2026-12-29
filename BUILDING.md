@@ -59,6 +59,33 @@ python tools/foley/foley.py play lightning --out lightning.mp4
 
 [The reel packer](tools/reel.py) stores each film as changes from picture to picture. A loop can start anywhere, so its pictures are packed one by one. Both unpack directly into the screen buffer and need no working memory of their own.
 
+## Browser arcade
+
+GitHub Pages serves [the saloon](https://bateske.github.io/CascadePathFX/) from `/docs` on `main`. The page runs the released FX package in Ardens Player. Start a server to try it from a checkout, because the browser will not load the cartridge from a file:
+
+```sh
+python -m http.server 8000 --bind 127.0.0.1 --directory docs
+```
+
+The room, the doors and the cabinet are models too, lit by lamps and cut into flat tones in the shader. They live in [tools/arcade](tools/arcade) and print to `docs/arcade`:
+
+```sh
+python tools/arcade/type/cut.py
+python tools/arcade/paint.py proof cabinet --scale .5 --out cabinet.png
+python tools/arcade/paint.py print
+python tools/arcade/knock.py
+```
+
+`cut.py` cuts the wood type, `paint.py` paints the pictures on a Windows graphics card and `knock.py` makes the creaks and knocks of the building. `paint.py` also needs OpenCV and `cut.py` needs fontTools.
+
+[arcade.mjs](tools/tests/arcade.mjs) opens the page in an installed Chrome, Edge or Firefox, presses its buttons and takes pictures. It needs Node 22 or later and nothing else.
+
+```sh
+node tools/tests/arcade.mjs --size 1440x900 "ready; click #start; wait 3000; key KeyZ; wait 1000; shot play.png"
+```
+
+To publish a new version of the game, copy the tested `build/CascadePathFX.arduboy` to `docs/arcade` and raise the version in the query strings of `docs/index.html` and of `player.html`, `player.js`, `saloon.js` and `saloon.css` beside it. Ardens keeps saves by cartridge, so a changed cartridge starts with a blank journal.
+
 ## Memory and timing
 
 | Resource | v1.1.0 |

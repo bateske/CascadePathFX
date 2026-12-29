@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#140b06">
+  <title>Cascade Path FX • Play it in the saloon</title>
+  <meta name="description" content="Five travelers, one wagon, 1848. Play the whole Arduboy FX trail game in your browser, on an arcade machine made of wood.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://bateske.github.io/CascadePathFX/">
+  <meta property="og:title" content="Play Cascade Path FX">
+  <meta property="og:description" content="Independence to Oregon City, 1848, on an arcade machine a carpenter built sixty years early.">
+  <meta property="og:image" content="https://bateske.github.io/CascadePathFX/arcade/card.png">
+  <meta property="og:image:alt" content="A wooden arcade cabinet running Cascade Path FX in an old saloon">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="canonical" href="https://bateske.github.io/CascadePathFX/">
+  <link rel="icon" type="image/webp" href="arcade/icon.webp?v=1.1.0">
+  <link rel="preload" href="arcade/CascadeWood.woff?v=1.1.0" as="font" type="font/woff" crossorigin>
+  <link rel="preload" href="arcade/front.webp?v=1.1.0" as="image" type="image/webp" media="(min-aspect-ratio: 1/1)">
+  <link rel="preload" href="arcade/front-tall.webp?v=1.1.0" as="image" type="image/webp" media="(max-aspect-ratio: 9999/10000)">
+  <link rel="preload" href="arcade/door-left.webp?v=1.1.0" as="image" type="image/webp">
+  <link rel="preload" href="arcade/door-right.webp?v=1.1.0" as="image" type="image/webp">
+  <link rel="preload" href="arcade/plank.webp?v=1.1.0" as="image" type="image/webp">
+  <link rel="stylesheet" href="arcade/saloon.css?v=1.1.0">
+</head>
+<body>
+  <div class="stage room" aria-hidden="true"></div>
+  <div class="shade" aria-hidden="true"></div>
+
+  <header>
+    <a class="brand" href="https://github.com/bateske/CascadePathFX" target="_blank" rel="noopener" aria-label="Arduboy FX">
+      <svg viewBox="0 0 24 28" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M3 0h18v2h2v24h-2v2H3v-2H1V2h2zM4 4v11h16V4zm3 13v2H5v2h2v2h2v-2h2v-2H9v-2z"/><path class="dots" d="M13 21h3v3h-3zm4-3h3v3h-3z"/></svg>
+      <span>Arduboy <b>FX</b></span>
+    </a>
+    <nav aria-label="House">
+      <button id="help" aria-label="How to play" title="How to play (H)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 3h11v2h2v7h-2v2h-4v2h-4v-5h4v-1h2V7H9v3H5V5h2zm3 15h4v4h-4z"/></svg>
+        <span>How to play</span>
+      </button>
+      <button id="sound" aria-label="Mute sound" title="Mute sound (M)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M2 9h4l6-6v18l-6-6H2z"/><path class="on" fill="currentColor" d="M14.5 8h2.5v8h-2.5zM19 5h2.5v14H19z"/><path class="off" d="m14.5 8.5 7 7m0-7-7 7"/></svg>
+      </button>
+      <button id="full" aria-label="Full screen" title="Full screen (F)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="on" fill="currentColor" d="M3 3h7v3H6v4H3zm11 0h7v7h-3V6h-4zM3 14h3v4h4v3H3zm15 0h3v7h-7v-3h4z"/><path class="off" fill="currentColor" d="M7 3h3v7H3V7h4zm7 0h3v4h4v3h-7zM3 14h7v7H7v-4H3zm11 0h7v3h-4v4h-3z"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="splash" aria-label="Outside the saloon">
+      <div class="hanging">
+        <h1><i class="rope"></i><i class="rope"></i><img src="arcade/sign.webp?v=1.1.0" width="1500" height="700" alt="Cascade Path FX" fetchpriority="high"></h1>
+        <div class="under">
+          <i class="rope"></i><i class="rope"></i>
+          <button id="start" disabled><span>Hitching the oxen</span></button>
+        </div>
+        <p id="credit" role="status">Nine megabytes, by ox</p>
+      </div>
+      <noscript><p class="paper">The doors are stuck. This page needs JavaScript and WebGL 2. The game itself can be downloaded below.</p></noscript>
+    </section>
+
+    <div class="stage outside" aria-hidden="true">
+      <div class="doorway"><div class="door left"></div><div class="door right"></div></div>
+      <div class="front"></div>
+    </div>
+
+    <section id="machine" aria-label="The arcade machine" inert>
+      <div class="legs"></div>
+      <picture>
+        <source media="(max-aspect-ratio: 4/5)" srcset="arcade/cabinet-tall.webp?v=1.1.0" width="1200" height="1548">
+        <img class="cabinet" src="arcade/cabinet.webp?v=1.1.0" width="1500" height="1560" fetchpriority="low" alt="An arcade cabinet built by hand from planks, nails and rope, with oil lamps, a slot for pelts and a sign: Please do not shoot the machine.">
+      </picture>
+      <div class="screen">
+        <script src="arcade/saloon.js?v=1.1.0" onerror="credit.textContent='The page did not arrive whole. Reload it to try again.'"></script>
+        <iframe id="player" title="Cascade Path FX, running in the Ardens emulator" src="arcade/player.html?v=1.1.0" allow="autoplay" tabindex="-1"></iframe>
+      </div>
+      <div class="deck">
+        <div id="stick" role="img" aria-label="Stick. Drag it to choose, steer and aim, or use the arrow keys."></div>
+        <button id="pause" aria-label="Pause" title="Pause (P)"></button>
+        <button class="action" id="buttonA" aria-label="A • Start, confirm, hurry" title="A (Z)"></button>
+        <button class="action" id="buttonB" aria-label="B • Camp, back" title="B (X)"></button>
+        <div class="tags" aria-hidden="true">
+          <kbd class="way"><svg viewBox="0 0 88 16"><path d="M0 8 8 1v14zM22 11h16l-8-9zM50 5h16l-8 9zM80 1l8 7-8 7z"/></svg></kbd>
+          <kbd class="ring">Ring to pause</kbd>
+          <kbd class="z">Z</kbd>
+          <kbd class="x">X</kbd>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <a href="https://github.com/bateske/CascadePathFX/releases/latest" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M10 2h4v8h4l-6 7-6-7h4zM3 15h3v4h12v-4h3v7H3z"/></svg> Download
+    </a>
+    <a href="https://github.com/bateske/CascadePathFX" target="_blank" rel="noopener">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M4 2l4 2h8l4-2 1 3v7l-3 4h-3v6h-2v-4h-2v4H9v-3H6l-3-4h3l1 2h2v-1H6l-3-4V5z"/></svg> GitHub
+    </a>
+  </footer>
+
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <h2 id="guideTitle">How to play</h2>
+    <div class="bill">
+      <p id="lead">Five travelers, one wagon and at least 1,871 miles to Oregon City. Feed everyone.</p>
+      <dl>
+        <dt>Stick <kbd>← ↑ ↓ →</kbd></dt>
+        <dd>Choose and aim. On the road, up opens the map, left and right change the camera.</dd>
+        <dt>A <kbd>Z</kbd></dt>
+        <dd>Start and confirm. Press it three times to set out with a wagon already stocked. Hold it on the road to hurry.</dd>
+        <dt>B <kbd>X</kbd></dt>
+        <dd>Make camp, or go back. On the title page, read the guide.</dd>
+      </dl>
+      <p>A or B skips a film. On a touch screen, drag the stick and tap the buttons.</p>
+      <p>Your trip is kept in this browser at every landmark, and when you choose Save in camp.</p>
+      <p class="keys">P pauses, M mutes and F fills the screen.</p>
+      <p class="small">Machine by J. Carpenter &amp; Son. Works by <a href="https://github.com/tiberiusbrown/Ardens/releases/tag/v0.25.16" target="_blank" rel="noopener">Ardens</a>, <a href="arcade/vendor/LICENSE.txt" target="_blank" rel="noopener">MIT license</a>.</p>
+    </div>
+    <button id="back" autofocus>Back</button>
+  </dialog>
+</body>
+</html>

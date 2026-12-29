@@ -1,7 +1,7 @@
 <a id="readme-top"></a>
 <div align="center">
 
-<img src="docs/banner.gif" width="100%" alt="Cascade Path FX next to a sequence of scenes from the trail">
+<a href="https://bateske.github.io/CascadePathFX/"><img src="docs/banner.gif" width="100%" alt="Cascade Path FX next to a sequence of scenes from the trail"></a>
 
 <h3>A one-bit western for Arduboy FX, FX-C and Mini</h3>
 
@@ -14,9 +14,9 @@
 [![Display](https://img.shields.io/badge/OLED-128%20%C3%97%2064-black)](#the-camera)
 [![Game](https://img.shields.io/badge/AVR-23442%20bytes-925931)](BUILDING.md)
 
-**[Download the game](https://github.com/bateske/CascadePathFX/releases/latest)**
+**[Play it in the saloon](https://bateske.github.io/CascadePathFX/) · [Download the game](https://github.com/bateske/CascadePathFX/releases/latest)**
 
-[Install](#installation) · [Controls](#controls) · [The journey](#the-journey) · [Songbook](docs/MUSIC.md) · [Trail notes](docs/HISTORY.md) · [Build](BUILDING.md)
+[Play in a browser](#the-saloon) · [Install](#installation) · [Controls](#controls) · [The journey](#the-journey) · [Songbook](docs/MUSIC.md) · [Trail notes](docs/HISTORY.md) · [Build](BUILDING.md)
 
 </div>
 
@@ -35,6 +35,14 @@ Choose a banker, carpenter or farmer. Name all five travelers, pick a departure 
 - **20 music cues and 44 sound effects.** The rifle echoes off the hills, a trout takes the line with a twang, and the band steps back when a rock hits the raft. Hear *Oh! Susanna*, *Yankee Doodle*, *Home, Sweet Home* and variations on hornpipes and airs. [See the period scores and cue sheet](docs/MUSIC.md).
 
 <div align="center"><img src="docs/play.gif" width="640" alt="Side view of the wagon, a hunt, a night raid, snow, fishing, a wagon fire, a ford and rafting"></div>
+
+## The saloon
+
+<a href="https://bateske.github.io/CascadePathFX/"><img src="docs/arcade/card.png" width="100%" alt="A wooden arcade cabinet running the game in an old saloon, with an ox drinking at the bar"></a>
+
+[**Step inside**](https://bateske.github.io/CascadePathFX/) and play the whole game in your browser, on a cabinet that Jonah built from planks, nails and rope. It needs WebGL 2 and WebAssembly.
+
+Press **Enter** to walk in. The **arrow keys** are the D-pad, **Z** is A and **X** is B. On a touchscreen, drag the stick with one thumb and press the buttons with the other. **P** or the bell pauses, **M** mutes and **F** fills the screen. Your trip is saved in that browser on that device.
 
 ## Installation
 

@@ -1,0 +1,602 @@
+/* A saloon, seen from the street and then from inside. Flat colours and hard edges:
+   no blur anywhere, and a gradient here is only ever a row of steps. */
+@font-face {
+  font-family: "Cascade Wood";
+  src: url("CascadeWood.woff?v=1.1.0") format("woff");
+  font-display: swap;
+}
+:root {
+  color-scheme: dark;
+  --ink: #120a06;
+  --oak: #472713;
+  --pine: #8a5526;
+  --edge: #b87a3b;
+  --brass: #e0aa3e;
+  --lamp: #ffcf6b;
+  --cream: #f6e7c1;
+  --barn: #b23a22;
+  --wood: "Cascade Wood", Rockwell, "Rockwell Nova", Georgia, serif;
+  --pad: clamp(12px, 2.6vmin, 34px);
+  /* The stage covers the window like a picture that is 16:9. Everything outdoors hangs on it. */
+  --W: max(100vw, 177.78vh);
+  --H: max(100vh, 56.25vw);
+  --W: max(100vw, 177.78dvh);
+  --H: max(100dvh, 56.25vw);
+  background: var(--ink);
+  color: var(--cream);
+  font: 400 18px/1 var(--wood);
+}
+* { box-sizing: border-box; }
+body, main, h1, h2, p, dl, dd { margin: 0; }
+html, body { overflow: hidden; overscroll-behavior: none; }
+body {
+  position: fixed;
+  inset: 0;
+  height: 100vh;
+  height: 100dvh;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+button, a {
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+:is(button, a):focus-visible { outline: 3px solid var(--lamp); outline-offset: 4px; box-shadow: 0 0 0 4px var(--ink); }
+button:disabled { cursor: progress; }
+svg { width: 1em; height: 1em; fill: none; stroke: none; flex: none; }
+img { display: block; pointer-events: none; -webkit-user-drag: none; }
+
+/* ---- the stage */
+.stage {
+  position: absolute;
+  left: calc(50% - var(--W)/2);
+  top: calc(50% - var(--H)/2);
+  width: var(--W);
+  height: var(--H);
+  pointer-events: none;
+}
+/* Where the room is seen from: --far through the doorway, --near once we stand in it. */
+.room {
+  --far: none;
+  --near: scale(1.07);
+  background: #1c100a url("room.webp?v=1.1.0") center / 100% 100% no-repeat;
+  transform: var(--far);
+}
+.shade, main, #splash { position: absolute; inset: 0; }
+.shade { background: var(--ink); opacity: 0; pointer-events: none; }
+main { overflow: hidden; }
+.outside { z-index: 2; transform-origin: 50% 58%; }
+.front, .doorway { position: absolute; inset: 0; }
+.front { background: url("front.webp?v=1.1.0") center / 100% 100% no-repeat; }
+.doorway { perspective: calc(var(--W)*.8); perspective-origin: 50% 40%; }
+.door {
+  position: absolute;
+  top: 36%;
+  width: 22%;
+  aspect-ratio: 720/1000;
+  background: center / 100% 100% no-repeat;
+}
+.left { left: 28%; transform-origin: 0 50%; background-image: url("door-left.webp?v=1.1.0"); --in: 1; }
+.right { right: 28%; transform-origin: 100% 50%; background-image: url("door-right.webp?v=1.1.0"); --in: -1; }
+
+/* ---- the sign on its ropes, and the board you press */
+#splash { z-index: 3; }
+.hanging {
+  --doors: calc(50dvh - var(--H)*.14);
+  --sign: min(var(--W)*.41, max(var(--doors)*1.06, 40dvh)/.4667, 86vw);
+  position: absolute;
+  top: 2.2dvh;
+  left: calc(50% - var(--sign)/2);
+  width: var(--sign);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  transform-origin: 50% -30dvh;
+  isolation: isolate;    /* or the start board, which hangs behind the sign, cannot be pressed when nothing sways */
+}
+h1, .under { position: relative; width: 100%; }
+h1 img { position: relative; width: 100%; height: auto; }
+.rope {
+  position: absolute;
+  bottom: 95%;
+  height: 60dvh;
+  width: 3.2%;
+  margin-left: -1.6%;
+  background: url("rope.webp?v=1.1.0") bottom / 100% auto repeat-y;
+}
+h1 .rope:nth-child(1) { left: 18%; }
+h1 .rope:nth-child(2) { left: 82%; }
+.under {
+  --drop: calc(var(--H)*.13);
+  display: flex;
+  justify-content: center;
+  margin-top: var(--drop);
+  z-index: -1;
+}
+.under .rope { bottom: 82%; height: calc(var(--drop) + var(--sign)*.06); width: 2%; margin-left: -1%; }
+.under .rope:nth-child(1) { left: 23%; }
+.under .rope:nth-child(2) { left: 77%; }
+#start {
+  position: relative;
+  width: max(68%, 230px);
+  aspect-ratio: 900/210;
+  container-type: inline-size;
+  background: url("plank.webp?v=1.1.0") top / 100% 200% no-repeat;
+  color: var(--ink);
+}
+#start::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, transparent var(--loaded, 0%), #120a06b8 0);
+  -webkit-mask: url("plank.webp?v=1.1.0") top / 100% 200% no-repeat;
+  mask: url("plank.webp?v=1.1.0") top / 100% 200% no-repeat;
+}
+#start span {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 6.5cqw;
+  white-space: nowrap;
+  background: linear-gradient(90deg, var(--ink) var(--loaded, 0%), var(--cream) 0);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+:is(.ready, .failed) #start::before { display: none; }
+:is(.ready, .failed) #start span { font-size: 11cqw; background: none; color: inherit; }
+#start:enabled:active { background-position: bottom; }
+#start:enabled:active span { translate: 0 1.2cqw; }
+.paper, #credit {
+  position: relative;
+  background: var(--cream);
+  color: #2a160b;
+  padding: .5em .9em .55em;
+  box-shadow: 0 0 0 .09em var(--ink), .22em .24em 0 .09em #120a06b0;
+  font-size: clamp(14px, 2.1vmin, 24px);
+  text-align: center;
+  text-wrap: balance;
+}
+/* A slip of paper on a nail, stuck to the board above it. */
+#credit { margin-top: -.45em; rotate: -1.2deg; max-width: min(88vw, 20em); line-height: 1.15; padding-top: .85em; }
+#credit::before {
+  content: "";
+  position: absolute;
+  left: 49%;
+  top: .2em;
+  width: .42em;
+  height: .42em;
+  rotate: 14deg;
+  background: linear-gradient(135deg, #66605e 45%, #231f20 0);
+  border: .09em solid var(--ink);
+  box-shadow: .09em .12em 0 #a07c4b;
+}
+noscript .paper { position: absolute; left: 5vw; right: 5vw; bottom: 16vh; line-height: 1.3; }
+
+/* ---- the frame of the page */
+header, footer {
+  position: absolute;
+  z-index: 5;
+  left: max(var(--pad), env(safe-area-inset-left));
+  right: max(var(--pad), env(safe-area-inset-right));
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  pointer-events: none;
+  font-size: clamp(16px, 2.3vmin, 25px);
+}
+header { top: max(var(--pad), env(safe-area-inset-top)); }
+footer { bottom: max(8px, calc(var(--pad) - 8px), env(safe-area-inset-bottom)); }
+header a, footer a, nav, nav button { display: flex; align-items: center; gap: .45em; pointer-events: auto; min-height: 42px; }
+header, footer { white-space: nowrap; }
+header a, footer a { text-shadow: 2px 2px 0 var(--ink), 2px 0 0 var(--ink), 0 2px 0 var(--ink), -1px -1px 0 var(--ink), 1px -1px 0 var(--ink), -1px 1px 0 var(--ink); }
+header a svg, footer a svg { filter: drop-shadow(2px 2px 0 var(--ink)); }
+nav { gap: .5em; }
+nav button {
+  justify-content: center;
+  width: max(1.9em, 42px);
+  height: max(1.9em, 42px);
+  background: var(--oak);
+  border: 2px solid var(--ink);
+  box-shadow: inset 2px 2px 0 var(--pine), 3px 3px 0 #120a06b0;
+}
+nav button:active { translate: 2px 2px; box-shadow: inset 2px 2px 0 var(--ink), 1px 1px 0 #120a06b0; }
+nav button svg { width: 1.15em; height: 1.15em; }
+nav .off[d*="m14"] { stroke: var(--brass); stroke-width: 2.6; }
+#help { width: auto; padding: 0 .7em; }
+.brand { font-size: 1.15em; }
+.brand svg { height: 1.2em; }
+.brand .dots { fill: var(--barn); }
+b { color: var(--lamp); font-weight: inherit; }
+.off, .active .on { display: none; }
+.active .off { display: block; }
+#sound:disabled { cursor: default; opacity: .65; }
+@media (hover: hover) {
+  nav button:hover, header a:hover, footer a:hover { color: var(--lamp); }
+}
+
+/* ---- the machine. The measures are those of the picture, so the game sits in its frame. */
+#machine {
+  --at: 0px;
+  position: absolute;
+  z-index: 1;
+  width: min(96vw, 94.4vh);
+  width: min(96vw, 94.4dvh);
+  aspect-ratio: 1500/1560;
+  left: 50%;
+  bottom: var(--at);
+  translate: -50% 0;
+  container-type: inline-size;
+  transform-origin: 50% 45%;
+  opacity: 0;
+  pointer-events: none;
+}
+#machine .cabinet { position: absolute; inset: 0; width: 100%; height: 100%; }
+#machine .cabinet { filter: drop-shadow(1.4cqw 1.2cqw 0 #120a0699); }
+/* It stands on two posts. They are only seen under a machine that ends above the window's edge. */
+.legs { position: absolute; top: 99%; left: 7%; right: 7%; height: 100dvh; }
+.legs::before, .legs::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 11.6cqw;
+  /* A second length hangs behind the first, for the moment they are seen whole from the door. */
+  --post: url("post.webp?v=1.1.0");
+  background: var(--post) 0 0 / 200% auto no-repeat, var(--post) 0 53cqw / 200% auto no-repeat;
+}
+.legs::after { right: -2cqw; background-position: 100% 0, 100% 53cqw; }
+.screen { position: absolute; left: 11%; top: 23.0128%; width: 78%; height: 37.5%; overflow: hidden; background: #000; container-type: inline-size; }
+/* The game has 128 dots across. Where it costs less than a tenth of the size, every dot gets
+   the same whole number of the display's pixels, and the rest is a black margin. */
+#player {
+  --dot: 128px;
+  --even: round(down, 100cqw, var(--dot));
+  --wide: min(100cqw, var(--even) + max(0px, 90cqw - var(--even))*999);
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  pointer-events: none;
+}
+@supports (width: round(down, 100cqw, 128px)) {
+  #player { inset: 50% auto auto 50%; width: var(--wide); height: calc(var(--wide)/2); translate: -50% -50%; }
+}
+@media (min-resolution: 1.25dppx) { #player { --dot: 102.4px; } }
+@media (min-resolution: 1.5dppx) { #player { --dot: 85.3334px; } }
+@media (min-resolution: 1.75dppx) { #player { --dot: 73.1429px; } }
+@media (min-resolution: 2dppx) { #player { --dot: 64px; } }
+@media (min-resolution: 2.5dppx) { #player { --dot: 51.2px; } }
+@media (min-resolution: 3dppx) { #player { --dot: 42.6667px; } }
+/* Lit by oil: the white of the display is the cream of the paper. */
+.screen::after { content: ""; position: absolute; inset: 0; background: #fff2d2; mix-blend-mode: multiply; pointer-events: none; }
+.deck { position: absolute; inset: 0; isolation: isolate; touch-action: none; -webkit-touch-callout: none; }
+.deck > :not(.tags) {
+  position: absolute;
+  left: calc(var(--x0)*1%);
+  top: calc(var(--y0)*1%);
+  width: calc(var(--w)*1%);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background-repeat: no-repeat;
+  touch-action: none;
+}
+#stick {
+  --x: 0; --y: 0; --x0: 23.5; --y0: 85; --w: 25;
+  translate: -50% -62%;
+  background-image: url("stick.webp?v=1.1.0");
+  background-size: 300% 300%;
+  background-position: calc((var(--x) + 1)*50%) calc((var(--y) + 1)*50%);
+  cursor: grab;
+}
+#stick:active { cursor: grabbing; }
+.action, #pause { background-size: 200% 100%; background-position: 0 0; }
+.held, #pause:active { background-position: 100% 0; }
+#buttonA { --x0: 60.5; --y0: 88; --w: 15; background-image: url("button-a.webp?v=1.1.0"); }
+#buttonB { --x0: 76.5; --y0: 84.5; --w: 15; background-image: url("button-b.webp?v=1.1.0"); }
+#pause { --x0: 43.5; --y0: 85.5; --w: 11; background-image: url("bell.webp?v=1.1.0"); }
+.deck > button:focus-visible { border-radius: 50%; outline-offset: 0; box-shadow: 0 0 0 7px var(--ink); }
+.tags kbd {
+  position: absolute;
+  top: 96.8%;
+  translate: -50% -50%;
+  background: var(--cream);
+  color: #2a160b;
+  font: 2.5cqw/1 var(--wood);
+  padding: .45cqw 1.1cqw .5cqw;
+  box-shadow: 0 0 0 .2cqw var(--ink), .45cqw .5cqw 0 .2cqw #120a06b0;
+  white-space: nowrap;
+}
+.way { left: 23.5%; rotate: -1deg; }
+.way svg { display: block; width: 11.5cqw; height: 2.1cqw; fill: currentColor; margin: .2cqw 0; }
+.tags .ring { left: 43.5%; rotate: .8deg; font-size: 1.95cqw; }
+.z { left: 60.5%; rotate: 1.5deg; }
+.x { left: 76.5%; rotate: -1.5deg; }
+
+/* Where fingers play there are no keys to name. */
+@media (hover: none) and (pointer: coarse) {
+  .way, .z, .x, .bill kbd, .keys { display: none !important; }
+}
+
+/* ---- walking in */
+.playing .shade { opacity: .43; transition: opacity .5s .3s; }
+.playing .room { transform: var(--near); animation: nearer 1s cubic-bezier(.3,.1,.2,1); }
+.playing .door { animation: swing .8s cubic-bezier(.3,.6,.4,1) both; }
+.playing .outside { animation: through .85s .18s cubic-bezier(.6,.05,.75,.7) both; }
+.playing .hanging { animation: under .42s cubic-bezier(.6,0,.9,.6) both; }
+.playing #machine { opacity: 1; pointer-events: auto; animation: meet .95s cubic-bezier(.45,.05,.25,1) both; }
+@keyframes nearer { from { transform: var(--far); } }
+@keyframes swing {
+  45% { transform: rotateY(calc(var(--in)*112deg)); }
+  70% { transform: rotateY(calc(var(--in)*88deg)); }
+  88% { transform: rotateY(calc(var(--in)*104deg)); }
+  to { transform: rotateY(calc(var(--in)*98deg)); }
+}
+@keyframes through {
+  99% { visibility: visible; }
+  to { transform: scale(2.7); visibility: hidden; }
+}
+@keyframes under {
+  99% { visibility: visible; }
+  to { transform: translateY(-110%) scale(1.7); visibility: hidden; }
+}
+/* It waits until the doors are half open. */
+@keyframes meet { from { transform: scale(.5); opacity: 0; } 14% { opacity: 0; } 15% { opacity: 1; } }
+@media (prefers-reduced-motion: no-preference) {
+  .hanging { animation: sway 7s ease-in-out infinite alternate; }
+  .ready:not(.playing) .door { animation: draft 6s ease-in-out infinite; }
+  @media (hover: hover) {
+    .ready:not(.playing):has(#start:hover) .door { animation: none; transform: rotateY(calc(var(--in)*16deg)); transition: transform .25s; }
+  }
+}
+@keyframes sway { from { transform: rotate(-.35deg); } to { transform: rotate(.35deg); } }
+@keyframes draft {
+  0%, 60%, 100% { transform: none; }
+  68% { transform: rotateY(calc(var(--in)*7deg)); }
+  76% { transform: rotateY(calc(var(--in)*-4deg)); }
+  84% { transform: rotateY(calc(var(--in)*2deg)); }
+}
+
+/* ---- the handbill */
+dialog {
+  --paper: min(94vw, 540px);
+  width: var(--paper);
+  max-height: 94vh;
+  max-height: 94dvh;
+  padding: 0;
+  border: 0 solid transparent;
+  background: none;
+  color: #2a160b;
+  font: 400 17px/1.36 Georgia, "Times New Roman", serif;
+  overflow: visible;
+  touch-action: pan-y;
+}
+dialog[open] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 50px calc(var(--paper)*.11) 42px;
+  background: url("handbill.webp?v=1.1.0") center / 100% 100% no-repeat, linear-gradient(#ead7a8, #ead7a8) center / 86% 90% no-repeat;
+}
+dialog::backdrop { background: #120a06b8; }
+h2 { font: 400 34px/1 var(--wood); color: #8c2413; text-align: center; margin-bottom: .3em; }
+.bill { overflow-y: auto; overscroll-behavior: contain; min-height: 0; width: 100%; touch-action: pan-y; }
+.bill p { margin-top: .7em; }
+.bill #lead { margin-top: 0; text-align: center; font-style: italic; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: .55em .9em; margin-top: .8em; }
+dt { font: 400 1.05em/1.3 var(--wood); }
+.bill kbd { display: block; font: bold .72em/1.5 Georgia, serif; letter-spacing: .06em; }
+.small { font-size: .8em; text-align: center; }
+.small a { text-decoration: underline; }
+#back {
+  flex: none;
+  margin-top: 12px;
+  padding: .4em 1.2em .45em;
+  font: 400 24px/1 var(--wood);
+  color: var(--cream);
+  background: #8c2413;
+  border: 2px solid var(--ink);
+  box-shadow: inset 2px 2px 0 #c4502f, 3px 3px 0 #120a0680;
+}
+#back:active { translate: 2px 2px; box-shadow: inset 2px 2px 0 var(--ink), 1px 1px 0 #120a0680; }
+dialog :is(button, a):focus-visible { outline-color: #2a160b; box-shadow: none; }
+
+/* ---- windows that are taller than wide */
+@media (max-aspect-ratio: 9999/10000) {
+  :root {
+    --W: max(100vw, 56.25vh);
+    --H: max(100vh, 177.78vw);
+    --W: max(100vw, 56.25dvh);
+    --H: max(100dvh, 177.78vw);
+  }
+  .room { background-image: url("room-tall.webp?v=1.1.0"); }
+  .front { background-image: url("front-tall.webp?v=1.1.0"); }
+  .door { top: 46%; width: 34%; }
+  .left { left: 16%; }
+  .right { right: 16%; }
+  .hanging {
+    --doors: calc(50dvh - var(--H)*.04);
+    --head: max(66px, env(safe-area-inset-top) + 56px);
+    --sign: min(88vw, (var(--doors) - var(--head))/.74);
+    top: calc(var(--head) + (var(--doors) - var(--head) - var(--sign)*.74)/2);
+  }
+  .under { --drop: calc(var(--sign)*.05); }
+  /* The card table is nearer than the machine, so the posts end behind its rim. */
+  .legs { height: calc(50dvh - var(--at) + 1.3cqw - var(--H)*.36); }
+}
+/* On a phone the title hangs right in front of the ox. Seen a little lower, only his back shows above it. */
+@media (max-aspect-ratio: 13/20) {
+  .room { --far: translateY(-8.2%) scale(1.04); }
+}
+/* 4:3: less of the room shows beside the machine, so everything in it stands closer. */
+@media (max-aspect-ratio: 1599/1000) and (min-aspect-ratio: 1/1) {
+  .room { background-image: url("room-near.webp?v=1.1.0"); }
+}
+/* Very wide windows cut the room above and below. Look up a little, or the signs lose their heads. */
+@media (min-aspect-ratio: 2/1) {
+  .room { --near: translateY(7%) scale(1.07); }
+}
+@media (max-aspect-ratio: 7/5) {
+  #machine { width: min(96vw, (100vh - 70px)*.9615); width: min(96vw, (100dvh - 70px)*.9615); }
+}
+/* Phones and tablets held upright get a deeper deck for two thumbs. */
+@media (max-aspect-ratio: 4/5) {
+  #machine {
+    --tall: min(96vw, (100dvh - 122px)*.7752);
+    --at: calc(56px + (100dvh - 122px - var(--tall)*1.29)*.3);
+    width: var(--tall);
+    aspect-ratio: 1200/1548;
+  }
+  .screen { top: 18.0233%; height: 30.2326%; }
+  #stick { --x0: 23; --y0: 76; --w: 40; }
+  #pause { --x0: 50; --y0: 67; --w: 14; }
+  #buttonA { --x0: 62.5; --y0: 85; --w: 21; }
+  #buttonB { --x0: 84; --y0: 74; --w: 21; }
+  .tags kbd { top: 97.2%; font-size: 3.2cqw; }
+  .way { left: 23%; }
+  .tags .ring { left: 50%; top: 74.5%; font-size: 2.6cqw; }
+  .z { left: 62.5%; }
+  .x { left: 84%; }
+}
+@media (max-width: 480px), (max-height: 520px) {
+  #help span { display: none; }
+  #help { width: max(1.9em, 42px); padding: 0; }
+}
+/* Nearly square: nothing fits beside the machine, so the links go under it. */
+@media (max-aspect-ratio: 6/5) and (min-aspect-ratio: 8001/10000) {
+  #help span { display: none; }
+  #help { width: max(1.9em, 42px); padding: 0; }
+  #machine { --at: 52px; width: min(94vw, (100vh - 122px)*.9615); width: min(94vw, (100dvh - 122px)*.9615); }
+}
+@media (max-aspect-ratio: 17/10) and (min-aspect-ratio: 4/5) {
+  .playing #help span { display: none; }
+  .playing #help { width: max(1.9em, 42px); padding: 0; }
+}
+
+/* ---- a phone on its side: the machine steps back and the controls go under the thumbs,
+   each on a board of its own */
+@media (max-height: 520px) and (min-aspect-ratio: 6/5) and (pointer: coarse) {
+  :root {
+    --side: max(env(safe-area-inset-left), env(safe-area-inset-right), 6px);
+    --game: min(58vw, 128dvh, 100vw - 2*var(--side) - 38vw);
+    --zone: calc((100vw - var(--game))/2 - var(--side));
+    --cab: calc(var(--game)/.78);
+    --up: min(6px, 100dvh - 10px - var(--cab)*.6293);
+  }
+  #machine { inset: 0; width: auto; aspect-ratio: auto; translate: none; }
+  #machine .cabinet { inset: auto; left: calc(50% - var(--cab)/2); top: var(--up); width: var(--cab); height: calc(var(--cab)*1.04); }
+  .screen { left: calc(50% - var(--game)/2); top: calc(var(--up) + var(--cab)*.23933); width: var(--game); height: calc(var(--game)/2); }
+  .deck::before, .deck::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    bottom: 2dvh;
+    width: calc(var(--zone) - 6px);
+    height: 72dvh;
+    background: url("wing.webp?v=1.1.0") 0 0 / 200% 100% no-repeat;
+  }
+  #machine .cabinet { clip-path: polygon(0 0, 100% 0, 100% 34%, 90.2% 34%, 90.2% 100%, 0 100%); }
+  .deck::before { left: var(--side); }
+  .deck::after { right: var(--side); background-position: 100% 0; }
+  #stick { left: calc(var(--side) + var(--zone)*.5 - 4px); top: 76dvh; width: min(var(--zone)*.98, 52dvh); }
+  #buttonA { left: calc(100% - var(--side) - var(--zone)*.65); top: 77dvh; width: min(var(--zone)*.57, 30dvh); }
+  #buttonB { left: calc(100% - var(--side) - var(--zone)*.38); top: 48dvh; width: min(var(--zone)*.57, 30dvh); }
+  #pause { left: calc(var(--side) + var(--zone)*.27); top: 40dvh; width: 16dvh; }
+  .tags, .playing footer, .playing .brand span { display: none; }
+  /* Small enough to leave both lamps alone. */
+  header { top: 6px; right: max(6px, env(safe-area-inset-right)); }
+  nav { gap: 4px; }
+  nav button, #help { width: 38px; height: 38px; min-height: 38px; }
+}
+
+/* ---- full screen: only the game, and the controls where there are fingers to use them */
+.expanded.playing #machine { inset: 0; width: auto; aspect-ratio: auto; translate: none; }
+.expanded.playing :is(.cabinet, .legs, .deck, .tags, footer) { display: none; }
+.expanded.playing .shade { opacity: 1; }
+.expanded.playing .screen {
+  --game: min(100vw, (100dvh - 62px)*2);
+  left: calc(50% - var(--game)/2);
+  top: calc(56px + (100dvh - 56px - var(--game)/2)/2);
+  width: var(--game);
+  height: calc(var(--game)/2);
+}
+.expanded.playing header { top: max(6px, env(safe-area-inset-top)); }
+@media (max-aspect-ratio: 6/5) {
+  .expanded.playing .deck { display: block; }
+  .expanded.playing .screen { --game: min(100vw, 110dvh); top: calc(62px + 3dvh); }
+  .expanded.playing {
+    --low: calc(62px + 3dvh + min(50vw, 55dvh));
+    --rest: calc(100dvh - var(--low));
+    --big: min(48vw, var(--rest)*.6);
+  }
+  .expanded.playing #stick { left: 25vw; top: calc(var(--low) + var(--rest)*.60); width: var(--big); }
+  .expanded.playing #buttonA { left: 63vw; top: calc(var(--low) + var(--rest)*.68); width: calc(var(--big)*.58); }
+  .expanded.playing #buttonB { left: 85vw; top: calc(var(--low) + var(--rest)*.46); width: calc(var(--big)*.58); }
+  .expanded.playing #pause { left: 50vw; top: calc(var(--low) + var(--rest)*.18); width: calc(var(--big)*.36); }
+}
+/* Upright, the whole machine comes closer until the game is as wide as the window. */
+@media (max-aspect-ratio: 4/5) {
+  .expanded.playing #machine {
+    --tall: min(128.3vw, (100dvh - 60px)*.7752);
+    --at: calc(100dvh - 60px - var(--tall)*1.29);
+    inset: auto auto var(--at) 50%;
+    width: var(--tall);
+    aspect-ratio: 1200/1548;
+    translate: -50% 0;
+  }
+  .expanded.playing :is(.cabinet, .legs) { display: block; }
+  .expanded.playing .shade { opacity: .6; }
+  .expanded.playing .screen { left: 11%; top: 18.0233%; width: 78%; height: 30.2326%; }
+  .expanded.playing #stick { left: 27%; top: 76%; width: 40%; }
+  .expanded.playing #pause { left: 51%; top: 66%; width: 14%; }
+  .expanded.playing #buttonA { left: 59%; top: 85%; width: 21%; }
+  .expanded.playing #buttonB { left: 78%; top: 74%; width: 21%; }
+}
+@media (pointer: coarse) and (min-aspect-ratio: 6/5) {
+  .expanded.playing {
+    --side: max(env(safe-area-inset-left), env(safe-area-inset-right), 6px);
+    --game: min(64vw, 200dvh, 100vw - 2*var(--side) - 34vw);
+    --zone: calc((100vw - var(--game))/2 - var(--side));
+  }
+  .expanded.playing .screen { --game: inherit; top: calc(50dvh - var(--game)/4); }
+  .expanded.playing .deck { display: block; }
+  .expanded.playing .deck::before, .expanded.playing .deck::after { display: none; }
+  .expanded.playing #stick { left: calc(var(--side) + var(--zone)*.5); top: 74dvh; width: min(var(--zone), 56dvh); }
+  .expanded.playing #buttonA { left: calc(100% - var(--side) - var(--zone)*.66); top: 80dvh; width: min(var(--zone)*.62, 34dvh); }
+  .expanded.playing #buttonB { left: calc(100% - var(--side) - var(--zone)*.33); top: 48dvh; width: min(var(--zone)*.62, 34dvh); }
+  .expanded.playing #pause { left: calc(var(--side) + var(--zone)*.5); top: 27dvh; width: 15dvh; }
+}
+@media (max-width: 480px) { dialog[open] { padding-bottom: 62px; } }
+@media (max-width: 370px) {
+  dialog { font-size: 15px; }
+  dialog[open] { padding: 40px calc(var(--paper)*.1) 52px; }
+  h2 { font-size: 28px; }
+}
+@media (max-height: 520px) {
+  dialog { --paper: min(94vw, 780px); font-size: 15px; line-height: 1.3; }
+  dialog[open] { padding: 30px calc(var(--paper)*.095) 24px; }
+  .bill { columns: 2; column-gap: 28px; }
+  .bill #lead { column-span: all; margin-bottom: .6em; }
+  .bill :is(p, dl) { break-inside: avoid; margin-top: 0; margin-bottom: .6em; }
+  h2 { font-size: 26px; }
+  #back { margin-top: 8px; font-size: 20px; }
+}
+@media (max-height: 380px) {
+  dialog { font-size: 14px; line-height: 1.22; }
+  dialog[open] { padding-top: 24px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+  .playing :is(.outside, .hanging) { visibility: hidden; }
+}
