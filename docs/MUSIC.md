@@ -27,4 +27,18 @@ From the repository root, run `python tools/music.py build/audio` with NumPy ins
 
 [music.py](../tools/music.py) synthesizes every sample from the notes and envelopes in the source. It uses no external samples or recordings. Picked strings have a sharp attack and faster decay in their upper partials. Sustained notes can bend into tune and grow a little vibrato. A seeded noise generator supplies thunder, spray, wind and percussion. Note tails and short room echoes wrap back across the loop point. The mixer renders at the intended sample rate and quantizes only once.
 
-The 20 loops use 2,839,296 bytes. Six short effects, numbered 20 through 25, add 13,568 bytes for the menu tick, gunshot, trout, warning, break and success sounds. Together that is **356.608 seconds** of unsigned 8-bit mono at 8,000 samples per second. The firmware streams the mixed sound and can overlay an effect while a tune continues.
+The 20 loops use 2,839,296 bytes, or 354.912 seconds of unsigned 8-bit mono at 8,000 samples per second. The firmware streams the music and mixes sound effects over it.
+
+## The sounds in your hands
+
+The 44 effects add 228,608 bytes. [sounds.py](../tools/sounds.py) makes them from damped partials, noise, bubbles and plucked strings, again with no recordings. Run `python tools/sounds.py build/sounds` for WAV files and a clickable sound board, `build/sounds/index.html`.
+
+The game has two effect channels. Small sounds, such as a page, a coin or a footstep, play over the music. Large ones, such as the rifle, the rapids or the bell for a death, push the music down to under a third within 10 ms and let it return over a fifth of a second. The console’s speaker says little below 500 Hz, so heavy sounds carry their weight in the overtones.
+
+## The sound of the films
+
+Each of the 16 films has its own soundtrack of wind, water, wood, hooves and bells, made the same way and without recordings. It is one strip of 8,000 samples a second, exactly 256 for each picture, so sound and picture cannot drift apart. A film starts its tune from the first bar, which lets a bell land on the beat.
+
+In the data bank every 128 samples of a film or an effect follow one byte that says how loud the band may play. That is how the music steps back before the first crack of a spoke, and why nothing at all is heard while the raft is behind the wave.
+
+The scores are in [tools/foley](../tools/foley), one file per film. The note at the top of each says what the film should sound like and why. [BUILDING.md](../BUILDING.md#artwork) shows how to record and check one.

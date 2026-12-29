@@ -1,3 +1,4 @@
+#include <stddef.h>
 // Use the idle framebuffer as scratch space during a checkpoint.
 struct Save {uint16_t seq;Journal state;uint16_t crc;};
 static_assert(sizeof(Save)<256,"save must fit a NOR page");
@@ -17,11 +18,23 @@ static void restore(){
     Save &s=*(Save*)screen;
     slot=31;seq=0;
     memset(&j,0,sizeof j);
-    for(uint8_t i=0;i<32;i++){
-        fetch(saveAddress(i),&s,sizeof s);
-        if((s.state.version==13||s.state.version==12)&&(!j.version||int16_t(s.seq-seq)>0)&&s.crc==checksum(s)){
-            slot=i;seq=s.seq;j=s.state;
+    // Look for the latest header first. Only that record needs its checksum,
+    // unless it is torn, and the music does not have to wait for 32 of them.
+    // Then look once more, in case a torn header stood in front of a later one.
+    uint32_t seen=0;
+    bool found=false;
+    for(;;){
+        uint8_t best=32;
+        uint16_t top=seq;
+        for(uint8_t i=0;i<32;i++){
+            fetch(saveAddress(i),&s,offsetof(Save,state.version)+1);
+            if((seen>>i)&1||(s.state.version!=13&&s.state.version!=12))continue;
+            if((best==32&&!found)||int16_t(s.seq-top)>0){best=i;top=s.seq;}
         }
+        if(best==32)return;
+        fetch(saveAddress(best),&s,sizeof s);
+        if(s.crc==checksum(s)&&(!found||int16_t(top-seq)>0)){slot=best;seq=top;j=s.state;found=true;}
+        seen|=1UL<<best;
     }
 }
 static void checkpoint(bool active){

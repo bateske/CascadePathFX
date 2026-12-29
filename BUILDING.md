@@ -4,10 +4,11 @@ Run the commands from the repository root. The game has no dependency on the CHG
 
 ## Tools
 
-- Python 3.10 or later with Pillow and NumPy. The release used Python 3.12, Pillow 13.0.0 and NumPy 2.3.5.
+- Python 3.10 or later with NumPy, Pillow, Numba and SciPy. Version 1.1 was built with Python 3.13, NumPy 2.5.2, Pillow 12.1.1, Numba 0.67 and SciPy 1.18.
 - AVR GCC with avr-libc, avr-size and avr-objcopy on PATH. The release used Arduino’s 7.3.0-atmel3.6.1-arduino7 toolchain. The Windows build helper also checks the Arduino15 folder.
 - Arduboy2, the Arduino core and Leonardo variant are under [deps](deps).
 - An optional C++11 compiler for the native state machine tests and C++17 for the Ardens tests.
+- Windows and a graphics card with OpenGL 4.3, only for re-shooting the artwork. The finished strips are in [art](art), so an ordinary build needs neither.
 
 ## Release commands
 
@@ -27,28 +28,61 @@ The last command writes two installable packages plus SHA256SUMS.txt to the buil
 
 Re-run the packer after editing the C++ text or graphics. It links the strings in T(...) calls to 16-bit FX offsets and writes generated copies of CascadePathFX.cpp and display.h into build. Edit the originals under src. The shared asset offsets and a bank identifier in build/assets.h tie both firmware files to their matching bank.
 
+## Artwork
+
+Pictures are GLSL scenes under [tools/studio](tools/studio). Shooting one renders it on the graphics card with 64 samples per pixel, cuts every sample to black or white in the shader and prints the result as a one-bit PNG strip in `art`. The packer reads only those strips.
+
+```sh
+python tools/studio/studio.py proof westbound
+python tools/studio/studio.py shoot westbound
+python tools/pack.py
+```
+
+| Folder | Holds |
+|---|---|
+| tools/studio/lib | Shared models: people, faces, animals, wagon, water, weather, buildings, and the light that falls on them |
+| tools/studio/films | The 16 films, one file each |
+| tools/studio/loops | Road views, roadside scenes, journal engravings, map, fields and rivers |
+| tools/studio/sprites | Hunter, animals, boat, fish and raft |
+
+The films have their own sound, one strip in [art/sound](art/sound) for each strip of pictures, 256 samples to a picture. [tools/foley](tools/foley) holds one score per film and the instruments they share. An ordinary build uses the finished strips.
+
+```sh
+python tools/foley/foley.py record lightning
+python tools/foley/foley.py sheet lightning --out sheet.png
+python tools/foley/foley.py play lightning --out lightning.mp4
+```
+
+`sheet` prints the pictures above their own sound, which is how the timing is checked. `play` needs FFmpeg.
+
+[The direction notes](tools/studio/DIRECTION.md) explain the look, the lab settings and the strip sizes the game expects.
+
+[The reel packer](tools/reel.py) stores each film as changes from picture to picture. A loop can start anywhere, so its pictures are packed one by one. Both unpack directly into the screen buffer and need no working memory of their own.
+
 ## Memory and timing
 
-| Resource | v1.0.0 |
+| Resource | v1.1.0 |
 |---|---:|
-| Flash program, each target | 25,892 of 28,672 bytes |
-| Static SRAM including 1,024-byte screen and 256-byte audio buffer | 1,943 of 2,560 bytes |
-| Available before stack use | 617 bytes |
-| Minimum remaining stack margin observed in Ardens | 292 bytes |
-| Rolling and stationary landscape frames | 9,216 frames / 7,077,888 bytes |
-| Projected wagon camera | 3,456 frames / 2,654,208 bytes |
-| Full-screen films | 1,965 frames / 2,012,160 bytes |
-| Animated roadside decisions | 1,152 frames / 589,824 bytes |
-| Camp illustrations | 18 plates / 9,216 bytes |
-| 20 loops and six one-shot effects | 2,852,864 bytes |
-| Entire data bank, including text, maps, fields, masks, tables and padding | 15,503,360 bytes |
+| Flash program, each target | 23,442 of 28,672 bytes |
+| Static SRAM including 1,024-byte screen and 256-byte audio buffer | 1,819 of 2,560 bytes |
+| Available before stack use | 741 bytes |
+| Minimum remaining stack margin observed in Ardens | 608 bytes |
+| Rolling and stationary landscape frames | 11,520 frames / 3,509,983 bytes |
+| Wagon from behind | 6,912 frames / 1,849,119 bytes |
+| Storm and snow on the road | 1,792 frames / 629,572 bytes |
+| Full-screen films | 5,807 frames / 906,692 bytes |
+| Animated roadside decisions | 2,304 frames / 363,474 bytes |
+| Camp illustrations | 18 plates / 5,344 bytes |
+| 20 loops and 44 sound effects | 3,069,690 bytes |
+| Soundtracks of the 16 films | 1,498,206 bytes |
+| Entire data bank, including text, maps, fields, masks, tables and padding | 12,390,144 bytes |
 | Save space | 8,192 bytes |
 
-At 16 MHz, Timer 3 interrupts at 8,000 Hz and Timer 4 drives PWM. The interrupt reads only the circular PCM buffer. The main loop refills a 128-byte half every 16 ms and runs the game on alternate refills. The screen is a single page-major 128×64 bitmap. Movies occupy 1,024 bytes per frame. The road uses 768 bytes with a HUD above and below. Pre-rendered perspective scenes play at 15.625 frames per second. The profile panorama steps every four game ticks. Animated actors use separate opacity masks.
+At 16 MHz, Timer 3 interrupts at 8,000 Hz and Timer 4 drives PWM. The interrupt reads only the circular PCM buffer. The main loop refills a 128-byte half every 16 ms and runs the game on alternate refills. The screen is a single page-major 128×64 bitmap. Films, road views, roadside scenes and fields all play at one picture per game tick, 31.25 per second. The road uses 768 bytes of the screen with a HUD above and below. Animated actors use separate opacity masks.
 
-For standalone installation the bank starts at page 0x1350. Two save sectors follow at page 0xffe0. A cart builder can place the data elsewhere by patching the data and save pointers at vector offsets 0x14 and 0x18. The game checks the bank identifier and the save range before entering the title screen. Never upload only a HEX or combine different builds.
+For standalone installation the bank ends right below the two save sectors, which start at page 0xffe0. Its first page depends on how well the art packs. Look for DATA_PAGE in build/assets.h. A cart builder can place the data elsewhere by patching the data and save pointers at vector offsets 0x14 and 0x18. The game checks the bank identifier and the save range before entering the title screen. Never upload only a HEX or combine different builds.
 
-[Journal code](src/journal.h) appends a sequence number, 193-byte AVR journal and CRC to one fresh 256-byte page per checkpoint. After 16 writes it switches sectors and erases the older sector. On startup it scans both sectors, selects the newest valid record and skips partially programmed pages. Reinstallation can still erase saves. The supplied save file contains only 0xff bytes.
+[Journal code](src/journal.h) appends a sequence number, 193-byte AVR journal and CRC to one fresh 256-byte page per checkpoint. After 16 writes it switches sectors and erases the older sector. On startup it reads the 32 record headers, checks the newest record and steps back over partially programmed pages. Reinstallation can still erase saves. The supplied save file contains only 0xff bytes.
 
 ## Tests and art review
 

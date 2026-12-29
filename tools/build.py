@@ -11,12 +11,17 @@ if avr is None:
 base=Path('deps/ArduinoCore-avr-master')
 core=base/'cores/arduino'
 ard=Path('deps/Arduboy2-master/src')
-flags=['-mmcu=atmega32u4','-Os','-flto','-mcall-prologues','-ffunction-sections','-fdata-sections','-fno-strict-aliasing','-DF_CPU=16000000L','-DARDUINO=10819','-DARDUINO_AVR_LEONARDO','-DARDUINO_ARCH_AVR','-DUSB_VID=0x2341','-DUSB_PID=0x8036','-DUSB_PRODUCT="Arduboy"']
+# The linker shortens calls (--relax) but can lose count of a jump table that
+# lies behind them, and every screen then draws another one. So: no jump tables.
+flags=['-mmcu=atmega32u4','-Os','-flto','-mcall-prologues','-ffunction-sections','-fdata-sections','-fno-strict-aliasing',
+    '-mrelax','-fno-jump-tables','-fno-inline-small-functions','-fno-split-wide-types','-fno-tree-scev-cprop','-fno-move-loop-invariants','-fno-tree-sra','-mstrict-X','-fno-reorder-blocks','-DF_CPU=16000000L','-DARDUINO=10819','-DARDUINO_AVR_LEONARDO','-DARDUINO_ARCH_AVR','-DUSB_VID=0x2341','-DUSB_PID=0x8036','-DUSB_PRODUCT="Arduboy"']
 flags+=['-I'+str(d) for d in [core,base/'variants/leonardo',base/'libraries/EEPROM/src',ard,'build','src']]
 common=[core/f for f in 'wiring.c hooks.c wiring_digital.c abi.cpp main.cpp PluggableUSB.cpp CDC.cpp USBCore.cpp Print.cpp Stream.cpp WString.cpp new.cpp'.split()]
 common+=[ard/(f+'.cpp') for f in 'Arduboy2 Arduboy2Core Arduboy2Audio Arduboy2Data'.split()]
 obj=Path('build/obj')
 obj.mkdir(exist_ok=True)
+stamp=obj/'flags.txt'
+clean='--clean' in sys.argv or not stamp.exists() or stamp.read_text()!=repr(flags)
 def compile(f,o,*opts):
     if f.suffix=='.cpp':
         run('avr-g++',*flags,*opts,'-std=gnu++11','-fno-exceptions','-fno-threadsafe-statics','-fno-use-cxa-atexit','-c',f,'-o',o)
@@ -24,14 +29,19 @@ def compile(f,o,*opts):
 objects=[]
 for f in common:
     o=obj/(f.name+'.o')
-    if not o.exists() or o.stat().st_mtime<f.stat().st_mtime or '--clean' in sys.argv:compile(f,o)
+    if not o.exists() or o.stat().st_mtime<f.stat().st_mtime or clean:compile(f,o)
     objects.append(o)
-for name,cs in [('FX','SDA'),('Mini','HWB')]:
+stamp.write_text(repr(flags))
+targets=[('FX','SDA'),('Mini','HWB')]
+for name,cs in targets:Path('build/CascadePathFX-'+name+'.hex').unlink(missing_ok=True)
+for name,cs in targets:
     path='build/CascadePathFX-'+name
     compile(Path('build/CascadePathFX.cpp'),path+'.o','-DCART_CS_'+cs)
-    run('avr-g++','-mmcu=atmega32u4','-Os','-flto','-mcall-prologues','-fuse-linker-plugin','-Wl,--gc-sections,--relax',*objects,path+'.o','-lm','-o',path+'.elf')
-    run('avr-objcopy','-O','ihex','-R','.eeprom',path+'.elf',path+'.hex')
+    run('avr-g++',*flags,'-fuse-linker-plugin','-Wl,--gc-sections,--relax',*objects,path+'.o','-lm','-o',path+'.elf')
     sizes=subprocess.check_output(['avr-size',path+'.elf']).splitlines()[1].split()
     text,data,bss=map(int,sizes[:3])
     print(f'{name}: {text+data} bytes program, {data+bss} bytes static SRAM, {2560-data-bss} bytes for stack.')
     assert text+data<=28672 and data+bss<2200
+    code=subprocess.check_output(['avr-objdump','-d',path+'.elf'],text=True)
+    assert not re.search(r'\tr?jmp\t.*<__tablejump2__>',code),'jump table in '+path+'.elf'
+    run('avr-objcopy','-O','ihex','-R','.eeprom',path+'.elf',path+'.hex')

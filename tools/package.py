@@ -13,16 +13,19 @@ blob=(b/data).read_bytes()
 assert len(blob)%256==0 and len(blob)+8192<16777216
 assert zlib.crc32(bytes(4)+blob[4:])==struct.unpack_from('<I',blob)[0]
 assert (b/save).read_bytes()==b'\xff'*8192
+# Cover and screenshots come from the same negatives the bank was packed from.
+art=Path('art/films')
+marks=json.loads((art/'posters.json').read_text())
 screens=[]
-for title,index,frame in [('Cascade Path FX',0,0),('Westbound',1,14),('The crossing',2,26),('Night riders',9,24),('The Columbia',10,30)]:
-    offset=struct.unpack_from('<I',blob,8+4*index)[0]+frame*1024
-    img=np.unpackbits(np.frombuffer(blob,dtype=np.uint8,count=1024,offset=offset).reshape(8,1,128),axis=1,bitorder='little').reshape(64,128)
+for title,index in [('Cascade Path FX',0),('Westbound',1),('The crossing',2),('Night riders',9),('The Columbia',10)]:
+    path=sorted(art.glob('%02d_*.png'%index))[0]
+    film=np.asarray(Image.open(path).convert('L')).reshape(-1,64,128)
     png='cart.png' if not index else 'scene%d.png'%index
-    Image.fromarray(img*255).convert('1').save(b/png)
+    Image.fromarray(film[min(marks.get(path.stem,36),len(film)-1)]).convert('1').save(b/png)
     if index:screens.append(dict(title=title,filename=png))
-info=dict(schemaVersion=4,title="Cascade Path FX",version="1.0.0",author="bateske",
-          description="Five travelers, one wagon, 1848. Lead the party to Oregon City. A starts, B opens the guide. Left for films, Right for music. On the trail, A speeds up, B camps and Left or Right changes the camera. Uses almost the entire FX chip. Back up your cart and saves before installation.",
-          date="2026-12-27",genre="Adventure",contributors=[],
+info=dict(schemaVersion=4,title="Cascade Path FX",version="1.1.0",author="bateske",
+          description="Five travelers, one wagon, 1848. Lead the party to Oregon City. A starts, B opens the guide. Left for films, Right for music. On the trail, A speeds up, B camps and Left or Right changes the camera. Uses three quarters of the FX chip. Back up your cart and saves before installation.",
+          date="2026-12-29",genre="Adventure",contributors=[],
           sourceUrl="https://github.com/bateske/CascadePathFX",screenshots=screens)
 def package(path,targets):
     entries=[dict(device=device,title=title,filename=fn,flashdata=data,flashsave=save,cartimage='cart.png') for device,fn,title in targets]

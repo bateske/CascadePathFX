@@ -6,8 +6,8 @@ void setup(){
     CS_PORT|=_BV(CS_BIT);
     if(!cartridge()){
         memset(screen,0,1024);
-        game::print(6,3,"MISSING FX DATA");
-        game::print(2,4,"INSTALL MATCHING PACKAGE");
+        game::print(AT(6,3),"MISSING FX DATA");
+        game::print(AT(2,4),"INSTALL MATCHING PACKAGE");
         show();
         for(;;)ard.idle();
     }
@@ -19,9 +19,10 @@ void loop(){
     uint8_t half=cursor&128;
     if(half==last){ard.idle();return;}
     last=half;
+    // Buttons first: what they set off is heard in the very next half-ring.
+    if(half)game::update(ard.buttonsState());
     refill(pcm+(128-half));
     if(half){
-        game::update(ard.buttonsState());
         game::draw();
         show();
     }

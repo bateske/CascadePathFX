@@ -23,6 +23,10 @@ static void fetch(uint32_t p,void *dst,uint16_t n){
     assert(n && p+n<=sizeof storage);
     memcpy(dst,storage+p,n);
 }
+static uint32_t reading;
+static void seek(uint32_t p){assert(p<sizeof storage);reading=p;}
+static uint8_t next(){return storage[reading++];}
+static void stop(){}
 static void record(uint32_t p,void *src,uint8_t n){
     assert(p>=saveBase && p+n<=sizeof storage);
     if(!(p&4095)) memset(storage+p,255,4096);
@@ -60,11 +64,28 @@ static void address(uint8_t op,uint32_t p){
     command(op);
     spi(p>>16);spi(p>>8);spi(p);
 }
-static void fetch(uint32_t p,void *out,uint16_t n){
+// A read stays open between seek() and stop(). Each byte is already on its way
+// while the last one is being used, so pictures, sprites and type need no buffer.
+static void seek(uint32_t p){
     address(3,dataBase+p);
-    uint8_t *s=(uint8_t*)out;
-    do *s++=spi(0); while(--n);
+    SPDR=0;
+}
+static uint8_t next(){
+    while(!(SPSR&_BV(SPIF))){}
+    uint8_t v=SPDR;
+    SPDR=0;
+    return v;
+}
+static void stop(){
+    while(!(SPSR&_BV(SPIF))){}
+    SPDR;
     deselect();
+}
+static void fetch(uint32_t p,void *out,uint16_t n){
+    seek(p);
+    uint8_t *s=(uint8_t*)out;
+    do *s++=next(); while(--n);
+    stop();
 }
 static void enableWrite(){
     command(6);deselect();
@@ -128,23 +149,51 @@ static void startTimers(){
 }
 #endif
 
+// Small tables live on the FX chip too. The packer turns D(...) into their address.
+static uint8_t peek(uint16_t p){
+    uint8_t v;fetch(p,&v,1);return v;
+}
+static uint16_t peek2(uint16_t p){
+    uint16_t v;fetch(p,&v,2);return v;
+}
+
 struct Track { uint32_t pos,limit; };
-static Track tune, cue;
-static uint8_t song=255;
+// Small sounds under the fingers and large ones in the world sound together.
+static Track tune, cues[2];
+static uint8_t song=255, level=255;
+static void load(uint8_t id,Track *t){fetch(MUSIC+id*8,t,8);}
 static void play(uint8_t id){
     if(id==song)return;
     song=id;
-    fetch(MUSIC+id*8,&tune,8);
+    load(id,&tune);
 }
-static void effect(uint8_t id){fetch(MUSIC+id*8,&cue,8);}
+static void effect(uint8_t id){load(id,&cues[id>=SFX_SHOT]);}
+static void hush(){cues[1].limit=0;}
 static void refill(uint8_t *dst){
-    if(tune.pos>=tune.limit)fetch(MUSIC+song*8,&tune,8);
+    if(tune.pos>=tune.limit)load(song,&tune);
     fetch(tune.pos,dst,128);
     tune.pos+=128;
-    if(cue.pos<cue.limit){
-        uint8_t fx[128];
-        fetch(cue.pos,fx,128);
-        cue.pos+=128;
-        for(uint8_t i=0;i<128;i++)dst[i]=(dst[i]+fx[i])/2;
+    // Every 128 samples of a sound open with how loud the band may play under them.
+    // It steps back at once and takes a fifth of a second to return.
+    uint8_t want=255;
+    for(auto &c:cues)if(c.pos<c.limit){
+        uint8_t n;
+        fetch(c.pos,&n,1);
+        if(n<want)want=n;
+    }
+    if(want<255||level<255)for(uint8_t i=0;i<128;i++){
+        if(level>want)level=level-want>3?level-3:want;
+        else if(!(i&7)&&level<want)level++;
+        dst[i]=128+(int16_t(int8_t(dst[i]-128))*level>>8);
+    }
+    for(auto &c:cues)if(c.pos<c.limit){
+        // Mix straight off the chip, at full strength.
+        seek(c.pos+1);
+        c.pos+=129;
+        for(uint8_t i=0;i<128;i++){
+            int16_t v=dst[i]+next()-128;
+            dst[i]=v<0?0:v>255?255:v;
+        }
+        stop();
     }
 }

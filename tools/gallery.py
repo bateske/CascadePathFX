@@ -14,23 +14,23 @@ def montage(timeline):
         for f in frames(name)[start:start+length:2]:
             yield Image.fromarray(f)
 def banner():
-    title=still('film0',16)
-    for shot in montage([('film1',0,64),('road',10,140),('film9',12,58),('film13',96,54),('film8',30,66),('film14',100,52),('film10',100,62)]):
+    title=still('film0',130)
+    for shot in montage([('film1',200,60),('road',10,80),('film4',200,44),('film6',346,60),('film9',240,44),('film8',262,40),('film13',215,50),('film11',90,60),('film12',464,80)]):
         im=Image.new('L',(262,70),0)
         im.paste(title,(2,3));im.paste(shot,(132,3))
         yield im
 def social():
     c=Image.new('RGB',(1280,640),'#0D0C10')
-    for i,name in enumerate(['film1','film9']):
-        im=still(name,28)
+    for i,shot in enumerate([('film2',108),('film9',265)]):
+        im=still(*shot)
         c.paste('#ef502b',(32+624*i,181,624+624*i,477),im.resize((592,296),0))
     d=ImageDraw.Draw(c)
     d.rectangle((371,180,909,460),'black',outline='#ffedc9',width=4)
-    c.paste('#ffedc9',(384,192,896,448),still('film0').resize((512,256),0))
+    c.paste('#ffedc9',(384,192,896,448),still('film0',130).resize((512,256),0))
     c.save(docs/'social.png')
 if __name__=='__main__':
     gif('banner',banner(),4)
     gif('trail',montage([('road',0,384)]),4)
-    gif('play',montage([('plains',20,118),('hunt',0,64),('film13',96,64),('fish',30,125),('fire',0,88),('cross',0,46),('raft',36,142)]),4)
+    gif('play',montage([('plains',20,118),('hunt',0,64),('raid',0,66),('snow',0,96),('fish',30,125),('fire',0,88),('cross',0,46),('raft',36,142)]),4)
     sheet(['choice','letter','stamps','store','stock','history'],docs/'journal.png',3,3)
     social()

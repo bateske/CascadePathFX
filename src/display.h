@@ -1,343 +1,410 @@
-// Pixel addresses on the panel are page-major. Type sits on an eight-row grid.
+// Everything the player sees. The panel is page-major, one byte is a column of
+// eight pixels, and type sits on a grid of 32 by 8 cells. A cell is one byte:
+// AT(column,row), and screen+cell*4 is where it starts.
+//
+// Pages of type are cards on the FX chip. The packer compiles the PAGE() lines
+// below. Each string is one entry:
+//   "x,y TEXT"          type, \n continues below
+//   "x,y {j.miles}"     a number, right aligned to x
+//   "x,y {ITEMS:want}"  an entry of a table, or of {THIS|THAT:flag}
+//   "~y"                a black on white row
+#define AT(x,y) uint8_t((y)*32+(x))
 static const uint8_t alphabet[] PROGMEM={GLYPHS};
-static void glyph(uint8_t x,uint8_t y,uint8_t ch){
-    if(x>=32||y>=8)return;
-    if(ch>=97)ch-=32;
-    if(ch<32||ch>=96)return;
-    uint8_t *p=screen+128u*y+x*4;
+struct Bound {const void *at;uint8_t size;};
+static const Bound bound[] PROGMEM={BOUND};
+
+// Type is laid over what is there, so it reads on black and on white alike.
+static void glyph(uint8_t at,uint8_t ch){
+    uint8_t *p=screen+at*4;
     const uint8_t *letter=alphabet+3*(ch-32);
-    for(uint8_t i=0;i<3;i++)*p++=pgm_read_byte(letter++);
+    for(uint8_t i=3;i--;)*p++^=pgm_read_byte(letter++);
 }
-static void print(uint8_t x,uint8_t y,const char* s){
-    while(*s)glyph(x++,y,*s++);
+static void print(uint8_t at,const char* s){
+    while(*s)glyph(at++,*s++);
 }
-static void text(uint8_t x,uint8_t y,uint16_t p){
-    uint8_t c=x;
-    for(;;){
-        uint8_t buf[32];
-        fetch(p,buf,32);p+=32;
-        for(uint8_t v:buf){
-            if(!v||y>7)return;
-            if(v=='\n'){c=x;++y;}
-            else glyph(c++,y,v);
-        }
+static uint16_t text(uint8_t at,uint16_t p){
+    uint8_t row=at;
+    seek(p);
+    while(uint8_t v=next()){
+        ++p;
+        if(v=='\n')at=row+=32;
+        else glyph(at++,v);
     }
+    stop();
+    return p+1;
 }
-static uint16_t item(uint16_t table,uint8_t index){
-    uint16_t p;fetch(table+index*2,&p,2);return p;
+static uint16_t item(uint16_t table,uint8_t index){return peek2(table+index*2);}
+static void leaf(uint8_t at,uint16_t table,uint8_t index){text(at,item(table,index));}
+static void num(uint8_t at,uint16_t n){
+    do {glyph(at--,'0'+n%10);n/=10;}while(n);
 }
-static void num(uint8_t right,uint8_t y,uint16_t n){
-    do {glyph(right--,y,'0'+n%10);n/=10;}while(n);
+static void flip(uint8_t *p,uint8_t w){
+    do{*p=~*p;++p;}while(--w);
 }
-static void invert(uint8_t y,uint8_t x=0,uint8_t w=128){
-    uint8_t *p=screen+y*128u+x;
-    while(w--){*p=~*p;++p;}
+static void bar(uint8_t y){flip(screen+y*128,128);}
+static void card(uint16_t p){
+    for(;;){
+        struct{uint8_t at,op,var;uint16_t table;}__attribute__((packed)) e;
+        fetch(p,&e,5);
+        if(e.at==255)return;
+        if(e.op>3){p=text(e.at,p+1);continue;}
+        p+=e.op==3?3:e.op==1?4:5;
+        if(e.op==3){bar(e.at>>5);continue;}
+        Bound b;
+        memcpy_P(&b,bound+e.var,sizeof b);
+        uint16_t v=b.size==1?*(const uint8_t*)b.at:*(const uint16_t*)b.at;
+        if(e.op==1)num(e.at,v+int8_t(e.table));
+        else leaf(e.at,e.table,v);
+    }
 }
 static void banner(uint16_t name){
-    text(1,0,name);invert(0);
+    text(AT(1,0),name);bar(0);
 }
-static void button(uint8_t y,uint16_t p,uint8_t id){
-    text(2,y,p);if(row==id)invert(y);
-}
-static void pixel(int x,int y,bool white){
+static void pixel(int16_t x,int16_t y,bool white){
     if(uint16_t(x)>127||uint16_t(y)>63)return;
-    uint8_t &p=screen[128u*(y>>3)+x],m=1<<(y&7);
+    uint8_t &p=screen[128u*(uint8_t(y)>>3)+x],m=1;
+    for(uint8_t i=y&7;i;--i)m<<=1;
     if(white)p|=m;else p&=~m;
 }
-static void wagon(int x,int y,int frame){
-    uint32_t p=uint32_t(WAGON)+(frame&15)*384u;
-    uint8_t mask[64],pixels[64];
-    for(uint8_t r=0;r<3;r++){
-        fetch(p,mask,64);fetch(p+192,pixels,64);p+=64;
-        for(uint8_t i=0;i<64;i++){
-            if(x+i<0||x+i>=128)continue;
-            uint8_t *dst=screen+128u*((y>>3)+r)+x+i;
-            uint16_t m=uint16_t(mask[i])<<(y&7),v=uint16_t(pixels[i]&mask[i])<<(y&7);
-            dst[0]=(dst[0]&~m)|v;
-            if((y&7)&&dst<screen+896)dst[128]=(dst[128]&~(m>>8))|(v>>8);
+
+// Unspool one frame of a reel. The format is described in tools/reel.py.
+// Earlier footage on the chip is the dictionary, so this uses no work memory.
+static uint32_t unspool(uint32_t p,uint8_t *s,uint16_t n){
+    uint8_t *end=s+n;
+    seek(p);
+    while(s<end){
+        uint8_t op=next(),k=(op&63)+1;
+        uint32_t at=p++;
+        if(op<64)s+=k;
+        else if(op<128){
+            p+=k;
+            do *s++=next();while(--k);
+        }else if(op<192){
+            uint8_t v=op&32?255:0;
+            k=(op&31)+2;
+            do *s++=v;while(--k);
+        }else{
+            uint16_t back=next();back|=uint16_t(next())<<8;
+            stop();
+            p+=2;k+=3;
+            seek(at-back);
+            do *s++=next();while(--k);
+            stop();
+            seek(p);
         }
     }
+    stop();
+    return p;
 }
-static void actor(int x,int y,uint8_t id,bool flip=false){
-    uint8_t img[64];
-    fetch(uint32_t(ACTORS)+uint16_t(id*8+flip*4+((anim>>2)&3))*64,img,64);
-    for(uint8_t i=0;i<32;i++){
-        uint8_t m=img[i],v=img[i+32];
-        int yy=y-8+(i&16)/2;
-        while(m){
-            if((m&1)&&yy>=8&&yy<56)pixel(x-8+(i&15),yy,v&1);
-            yy++;m>>=1;v>>=1;
+// A loop can be entered at any frame. It is drawn on a cleared panel.
+static void loop(uint8_t id,uint16_t f){
+    struct{uint32_t at;uint16_t frames;uint8_t page,pages;}l;
+    fetch(LOOPS+id*8,&l,8);
+    uint32_t p=0;
+    fetch(l.at+(f%l.frames)*3,&p,3);
+    unspool(p,screen+l.page*128,l.pages*128);
+}
+static void still(uint8_t id){loop(id,anim);}
+
+// Masked sprites of any size, straight from the chip to the playfield. Rows 0
+// and 7 belong to the type. Each column is a byte of mask, then one of light.
+static void ink(uint8_t page,uint8_t x,uint8_t mask,uint8_t light){
+    if(uint8_t(page-1)>5)return;
+    uint8_t *p=screen+page*128+x;
+    *p=(*p&~mask)|light;
+}
+static void stamp(uint8_t id,uint8_t frame,int16_t x,int16_t y){
+    struct{uint32_t at;uint8_t w,pages,ox,oy;}s;
+    fetch(SPRITES+id*8,&s,8);
+    x-=s.ox;y-=s.oy;
+    seek(s.at+uint32_t(uint16_t(s.w*s.pages)*2)*frame);
+    uint8_t shift=1;
+    for(uint8_t i=y&7;i;--i)shift<<=1;
+    uint8_t page=y>>3;
+    do{
+        for(uint8_t i=0;i<s.w;++i){
+            uint16_t m=next()*shift,v=next()*shift;
+            uint16_t c=x+i;
+            if(m&&c<128){
+                ink(page,c,m,v);
+                ink(page+1,c,m>>8,v>>8);
+            }
         }
-    }
+        ++page;
+    }while(--s.pages);
+    stop();
 }
-static void field(uint8_t id){
-    fetch(uint32_t(FIELDS)+(id*64u+(anim&63))*768UL,screen+128,768);
-}
-static void scene(uint8_t id,uint8_t index){
-    uint32_t base;fetch(FILMS+4*id,&base,4);
-    fetch(base+index*1024UL,screen,1024);
-}
+
 static void road(){
-    bool scouting=mode==SCOUT,driving=mode==DRIVE;
-    int site=scouting?row:j.target;
-    int sky=scouting?forecast:j.sky;
-    if(driving&&chasing){
-        fetch(CHASE+uint32_t(site*192u+((anim>>1)%192))*768,screen+128,768);
-    }else{
-        uint16_t i=((site*2+(driving||scouting))*256u)+phaseOfDay();
-        fetch(LAND+i*768UL,screen+128,768);
-        wagon(31,32,driving||scouting?anim>>1:0);
-    }
-    if(sky>=2&&sky<=4){
+    bool scouting=mode==SCOUT;
+    uint8_t site=scouting?row:j.target,sky=scouting?forecast:j.sky;
+    bool wild=sky>=2&&sky<=4;
+    // Rain and snow hide the country. The road has pictures of its own for them.
+    if(mode==DRIVE&&wild){still(LOOP_WEATHER+(sky==4)*2+!chasing);return;}
+    if(mode==DRIVE&&chasing)still(LOOP_CHASE+site);
+    else still(LOOP_SIDE+site*2+(mode!=SIGN));
+    if(wild){
+        // Rain is a slanted stroke, snow a flake that drifts.
         for(uint8_t i=0;i<24;i++){
-            uint8_t x=(i*71-anim)&127,y=(uint8_t(i*43+anim*(sky==4?1:3))%44)+9;
-            pixel(x,y,true);pixel(x+1,y,false);
-            if(sky!=4){pixel(x-1,y+1,true);pixel(x-1,y+2,true);}
+            uint8_t x=(i*71-anim)&127,y=uint8_t(i*43+anim*(sky==4?1:3))%44+9;
+            pixel(x,y,true);pixel(x+1,y,sky==4);
+            pixel(x-1,y+1,sky!=4);
+            if(sky!=4)pixel(x-1,y+2,true);
         }
-    }
-    text(1,0,item(PLACES,site));
-    if(mode==SIGN){
-        text(22,0,T("ARRIVED"));invert(0);
-        text(0,7,T("A GO  B CAMP  UP STORY  DN NOTES"));
-    }else if(scouting){
-        text(23,0,item(WEATHER,sky));text(1,7,T("< > LOOKOUT    A SKY    B MAP"));
-    }else{
-        num(27,0,j.left);text(29,0,T("MI"));
-        num(2,7,j.day);text(4,7,item(MONTHS,j.month));
-        text(9,7,item(WEATHER,sky));
-        num(20,7,j.stock[FOOD]);text(21,7,T("LB"));
-        text(25,7,T("B CAMP"));
     }
 }
-static void action(){
-    if(mode==HUNT){
-        field(raiding);
-        for(auto &t:critters)if(t.k>=0)actor(t.x,t.y/2,t.k,t.v<0);
-        actor(px,py/2,5,ax>0);
-        // Keep a two-tone sight visible against both brush and sky.
-        for(int i=4;i<=(load>10?27:12);i++){
-            int x=px+ax*i,y=(py+ay*i)/2;
-            if(y>=8&&y<55){
-                pixel(x+(ax==0),y+!!ax,true);pixel(x,y,false);
-            }
-        }
-        if(load>=9&&endX>=0&&endX<128){
-            int radius=15-load;
-            for(int i=-1;i<2;i++)for(int k=-1;k<2;k++){
-                int y=endY/2+radius*k;
-                if(y>8&&y<55)pixel(endX+radius*i,y,raiding);
-            }
-        }
-        if(mark>=0){
-            Target &t=critters[mark];
-            for(int n=-2;n<=2;n++)pixel(t.x+n,t.y/2-8,true);
-        }
-        text(1,0,raiding?T("NIGHT WATCH"):T("HUNT"));num(20,0,j.stock[SHOTS]);text(22,0,T("SHOTS"));
-        num(3,7,meat);text(5,7,raiding?T("/ 3 RIDERS"):T("LB"));text(16,7,T("A FIRE   B END"));
-    }else if(mode==FISH){
-        field(2);
-        for(int i=0;i<3;i++)actor(poolX(i),32+i*10,6,i==1);
-        for(int y=19;y<=hookY/2;y++)pixel(hookX,y,true);
-        if(lineLB)actor(hookX,hookY/2,6);
-        else {pixel(hookX+1,hookY/2,true);pixel(hookX+2,hookY/2-1,true);}
-        text(1,0,T("TROUT"));num(12,0,catchLB);text(14,0,T("LB"));
-        num(28,0,(570-timer)/31);glyph(29,0,'S');
-        if(lineLB){text(1,7,T("STRAIN"));memset(screen+928,255,strain*9/10);}
-        else text(1,7,T("< > MOVE   A REEL    B RETURN"));
-    }else if(mode==FERRY){
-        field(4);wagon(98-int(timer)*2,24+(cause&&timer>40?8:0),0);
-        text(1,0,item(PLACES,j.target));text(1,7,cause&&timer>40?T("TAKING ON WATER!"):T("HOLD TIGHT..."));
-    }else{
-        field(3);
-        for(auto &r:rocks)actor(r.x,r.y/2,7);
-        actor(boat/8,44,8);
-        text(1,0,T("COLUMBIA"));num(24,0,hits);text(26,0,T("HITS"));
-        if(timer>=375){
-            for(int y=38;y<55;y+=4)memset(screen+(y>>3)*128+112,0xaa,16);
-            text(7,7,T("DOCK ON THE RIGHT >>>"));
-        }else text(2,7,T("< > STEER   AVOID THE ROCKS"));
-    }
-    invert(0);
+// Ground runs back from the camera, so a step away is half a step up the panel.
+static uint8_t facing(){return peek(D(3,2,1,4,0,0,5,6,7)+(ay+1)*3+ax+1);}
+static void beast(Target &t){
+    if(t.k<0)return;
+    // Hit, then down in the grass. The heavy ones gallop slower.
+    uint8_t f=t.down?(t.down>36?6:7):(anim>>(1+(t.k>1&&t.k<4)))%6;
+    stamp(SPRITE_BEAST+t.k*2+(t.y>=76),f+(t.v<0?0:8),t.x,t.y/2+7);
 }
+static void hunting(){
+    loop(LOOP_FIELD+raiding,anim);
+    for(auto &t:critters)if(t.y<py)beast(t);
+    uint8_t pose=load>9?5:4;
+    if(striding)pose=(anim>>2)&3;
+    stamp(SPRITE_HUNTER,facing()*6+pose,px,py/2+7);
+    for(auto &t:critters)if(t.y>=py)beast(t);
+    // A two-tone sight shows against both snow and night.
+    uint8_t clear=ax?0:11;   // starts beyond the muzzle, or his hat, or his boots
+    for(uint8_t i=19+clear;i<=(load>10?90:31)+clear;i+=ax?2:4){
+        int16_t x=px+ax*i,y=(py+ay*i)/2-8;
+        if(load>10&&(ax*(endX-x)<0||ay*(endY/2-y)<0))break;
+        if(y>=8&&y<55){
+            pixel(x,y,true);pixel(x,y+1,false);
+        }
+    }
+    if(mark>=0){
+        Target &t=critters[mark];
+        for(int8_t n=-3;n<=3;n++){
+            uint8_t y=t.y/2-15+(n<0?-n:n);
+            pixel(t.x+n,y>8?y:8,true);pixel(t.x+n,(y>8?y:8)+1,false);
+        }
+    }
+}
+static void fishing(){
+    loop(LOOP_FIELD+2,anim);
+    // The one on the line has left the others.
+    for(uint8_t i=0;i<3;i++)if(lineLB!=9+i*12)stamp(SPRITE_FISH+i,(anim>>2)&3,poolX(i),32+i*10);
+    uint8_t end=hookY/2;
+    // White between two black edges, it shows in the deep and across a shaft of light.
+    for(uint8_t y=19;y<=end;y++)for(uint8_t i=0;i<3;i++)pixel(hookX-1+i,y,i==1);
+    stamp(SPRITE_ANGLER,lineLB?2+((anim>>2)&1):(anim>>4)&1,hookX,24);
+    if(lineLB){
+        stamp(SPRITE_FISH+(lineLB-9)/12,4+((anim>>1)&1),hookX,end);
+        memset(screen+928,255,strain*9/10);
+    }else{
+        for(uint8_t i=0;i<20;i++)pixel(hookX-1+i%5,end-2+i/5,i==6||i==11||i==13||i==17);
+    }
+}
+// The river runs into the distance. SCALE holds 64ths for each step upstream.
+static void afloat(uint8_t id,uint8_t wash,int16_t x,int16_t y){
+    if(y<-60||y>110)return;
+    uint8_t s=peek(SCALE+y+60);
+    uint8_t size=peek(SIZES+y+60);
+    // Everything spreads from the middle of the river, and once it is level
+    // with the raft from the raft, so that it slips by on its own side.
+    int16_t eye=y<86?64:boat/8;
+    stamp(id,wash?size*3+(anim>>2)%3:size,eye+(x-eye)*s/64,20+(s*30u)/64);
+}
+static void rapids(){
+    loop(LOOP_FIELD+3,anim);
+    // Far rocks first.
+    for(int16_t band=-60;band<112;band+=2)
+        for(auto &r:rocks)if((r.y&~1)==band)afloat(SPRITE_ROCK,1,r.x,r.y);
+    if(timer>=316)afloat(SPRITE_DOCK,0,160,int16_t(timer)-356);
+    uint8_t lean=drift<-6?0:drift>6?2:1;
+    stamp(SPRITE_RAFT,lean*4+((anim>>2)&3),boat/8,54);
+    if(load)stamp(SPRITE_SPLASH,(18-load)/3,boat/8,54);
+}
+
+PAGE(TITLE)
+PAGE(GUIDE,"1,0 FIELD GUIDE","26,0 {row+1}","28,0 /5","~0","1,1 {GUIDES:row}","1,7 < > TURN PAGE         B BACK")
+PAGE(ARCHIVE,"1,0 PICTURE SHOW","25,0 {row+1}","27,0 /16","~0","1,6 {FILMNAMES:row}","1,7 < > PICK    A PLAY    B BACK")
+PAGE(JUKEBOX,"1,0 SONGBOOK","25,0 {row+1}","27,0 /20","~0","1,6 {SCORENAMES:row}","1,7 < > PLAY    A MUTE    B BACK")
+PAGE(RESUME,"1,0 THE WAGON BOOK","~0","2,2 {PLACES:j.target}","23,2 {j.miles}","25,2 MI","2,4 RESUME TRIP\nNEW PARTY")
+PAGE(BOOK,"1,0 1\n2\n3\n4\n5","1,5 JOB","8,5 {JOBS:j.job}","21,5 $","1,6 LEAVE","8,6 {MONTHS:j.month}","12,6 1848","1,7 OUTFIT WAGON               A")
+PAGE(NAME,"1,0 TRAVELER / UP DOWN TO EDIT","~0","2,6 < > POSITION       A DONE")
+PAGE(SHOP,"1,0 OUTFITTERS              $","30,0 {j.dollars}","~0","1,1 {*ITEMS 0-4}","17,1 {*ITEMS 4-8}",
+    "13,1 {j.stock[0]}","13,2 {j.stock[1]}","13,3 {j.stock[2]}","13,4 {j.stock[3]}",
+    "29,1 {j.stock[4]}","29,2 {j.stock[5]}","29,3 {j.stock[6]}","29,4 {j.stock[7]}")
+PAGE(ADVICE,"1,0 {ITEMS:row}","~0","1,2 {TIPS:row}","1,6 < > BUY / UNDO       B BACK")
+PAGE(CAMP,"1,0 CAMP","7,0 {PLACES:j.target}","30,0 {j.miles}","~0","1,1 {*CAMPS 0-4}","1,5 {PACES:j.pace}","13,5 >","1,6 {DIETS:j.diet}","13,6 >",
+    "1,7 {*CAMPS 6-7}","17,1 {*CAMPS 7-9}","17,4 {*CAMPS 10-14}")
+PAGE(PARTY,"1,0 PARTY    HP    A TREAT   RX","30,0 {j.stock[MEDS]}","~0","1,6 OX    LB      SHOT      $",
+    "5,6 {j.stock[OX]}","13,6 {j.stock[FOOD]}","23,6 {j.stock[SHOTS]}","30,6 {j.dollars}",
+    "1,7 COAT     WHEEL   AXLE   POLE","8,7 {j.stock[COATS]}","16,7 {j.stock[WHEEL]}","23,7 {j.stock[AXLE]}","30,7 {j.stock[TONGUE]}")
+PAGE(DRIVE,"1,0 {PLACES:j.target}","27,0 {j.left}","29,0 MI","2,7 {j.day}","4,7 {MONTHS:j.month}","9,7 {WEATHER:j.sky}","20,7 {j.stock[FOOD]}","21,7 LB","25,7 B CAMP")
+PAGE(SIGN,"1,0 {PLACES:j.target}","22,0 ARRIVED","~0","1,7 A GO  B CAMP UP STORY DN NOTES")
+PAGE(SCOUT,"1,0 {PLACES:row}","23,0 {WEATHER:forecast}","1,7 < > LOOKOUT    A SKY    B MAP")
+PAGE(HUNT,"1,0 {HUNT|NIGHT WATCH:raiding}","20,0 {j.stock[SHOTS]}","22,0 SHOTS","~0","3,7 {meat}","5,7 {LB|/ 3 RIDERS:raiding}","16,7 A FIRE   B END")
+PAGE(FISH,"1,0 TROUT","12,0 {catchLB}","14,0 LB","29,0 S","~0")
+PAGE(FERRY,"1,0 {PLACES:j.target}","~0")
+PAGE(RAFT,"1,0 COLUMBIA","24,0 {hits}","26,0 HITS","~0")
+PAGE(MAP,"1,0 {PLACES:row}","1,7 UP SCOUT  DN HISTORY  A READ")
+PAGE(HISTORY,"1,0 {PLACES:row}","~0","1,1 {LEAVES:row}","1,7 < > TRAIL NOTES       B BACK")
+PAGE(TALK,"1,7 A JOURNAL              B BACK","~7")
+PAGE(STORY)
+PAGE(DIARY)
+PAGE(CINEMA)
+PAGE(TRADE,"1,0 AT THE WAGON CIRCLE","~0","2,2 GIVE","15,2 {ITEMS:want}","2,3 TAKE","15,3 {ITEMS:offer}","2,6 UP WAIT ONE DAY","2,7 A TRADE / 1 DAY      B BACK")
+PAGE(REST,"1,0 UNDER THE STARS","~0","2,3 REST FOR       DAYS","14,3 {rest}","2,5 FOOD NEEDED        LB","2,7 < > DAYS    A REST   B BACK")
+PAGE(FORK,"1,0 {PLACES:j.target}","~0","1,2 WHICH WAY?","1,7 $","6,7 {j.dollars}","20,7 B CAMP")
+PAGE(CROSS,"1,0 {PLACES:j.target}","~0","1,1 DEPTH      FT        RISK")
+PAGE(INCIDENT,"1,0 {EVENTS:note}","~0","2,6 {OPTIONS:note}")
+PAGE(ANSWER,"1,0 TRAIL JOURNAL","~0","2,7 A CONTINUE")
+PAGE(EPITAPH,"1,0 WHAT SHALL THE STONE SAY?","~0","2,2 {*GRAVES}")
+PAGE(ENDING,"~0","2,7 A CLOSE THE BOOK")
+PAGE(RECORDS,"~0")
+
 static void draw(){
-    if(film!=255){scene(film,filmFrame);return;}
+    if(film!=255){
+        // The reel builds each frame on the last, starting from black.
+        if(!filmFrame++)memset(screen,0,1024);
+        reel.at=unspool(reel.at,screen,1024);
+        return;
+    }
     memset(screen,0,1024);
-    int site=j.target;
+    uint8_t site=j.target;
+    // Pictures first, type over them.
     switch(mode){
     case TITLE:
-        scene(0,(anim>>1)%120);memset(screen+896,0,128);
-        text(1,7,(timer/120)&1?T("< FILMS    UP BEST    MUSIC >"):T("A  HIT THE TRAIL      B  HELP"));
+        loop(LOOP_TITLE,anim);memset(screen+896,0,128);
+        text(AT(1,7),(timer/120)&1?T("< FILMS    UP BEST    MUSIC >"):T("A  HIT THE TRAIL      B  HELP"));
         break;
-    case GUIDE:
-        text(1,0,T("FIELD GUIDE"));num(26,0,row+1);text(28,0,T("/5"));invert(0);
-        text(1,1,item(GUIDES,row));text(1,7,T("< > TURN PAGE         B BACK"));break;
-    case ARCHIVE:case JUKEBOX:{
-        bool films=mode==ARCHIVE;
-        scene(films?row:7,films?36:(anim>>1)%90);
-        memset(screen,0,128);memset(screen+768,0,256);
-        text(1,0,films?T("PICTURE SHOW"):T("SONGBOOK"));num(25,0,row+1);
-        text(27,0,films?T("/16"):T("/20"));invert(0);
-        text(1,6,item(films?FILMNAMES:SCORENAMES,row));
-        text(1,7,films?T("< > PICK    A PLAY    B BACK"):T("< > PLAY    A MUTE    B BACK"));break;
-    }
-    case RESUME:
-        banner(T("THE WAGON BOOK"));
-        text(2,2,item(PLACES,site));num(23,2,j.miles);text(25,2,T("MI"));
-        button(4,T("RESUME TRIP"),0);button(5,T("NEW PARTY"),1);break;
+    case ARCHIVE:loop(LOOP_POSTER,row);break;
+    case JUKEBOX:still(LOOP_FIRE);break;
     case BOOK:
-        for(int i=0;i<5;i++){
-            num(1,i,i+1);print(4,i,j.names[i]);
-        }
-        text(1,5,T("JOB"));text(8,5,item(JOBS,j.job));glyph(21,5,'$');num(26,5,stake());
-        text(1,6,T("LEAVE"));text(8,6,item(MONTHS,j.month));text(12,6,T("1848"));
-        text(1,7,T("OUTFIT WAGON               A"));
-        wagon(62,8,anim>>2);invert(row);break;
+        still(LOOP_BOOK);
+        for(uint8_t i=0;i<5;i++)print(AT(4,i),j.names[i]);
+        num(AT(26,5),stake());bar(row);break;
     case NAME:
-        banner(T("TRAVELER / UP DOWN TO EDIT"));print(12,3,j.names[edit]);
-        invert(3,(12+letter)*4-1,5);text(2,6,T("< > POSITION       A DONE"));break;
-    case SHOP:{
-        text(1,0,T("OUTFITTERS              $"));num(30,0,j.dollars);invert(0);
-        for(int i=0;i<8;i++){
-            int x=i<4?1:17,y=1+i%4;
-            text(x,y,item(ITEMS,i));num(x+12,y,j.stock[i]);
-            if(row==i)invert(y,i<4?0:64,64);
-        }
+        print(AT(12,3),j.names[edit]);
+        flip(screen+3*128+(12+letter)*4-1,5);break;
+    case SHOP:
         if(row<8){
-            text(1,5,T("LOT      COST $       B TIPS"));num(7,5,unit(row));num(18,5,price(row));
-            text(1,6,T("< UNDO     BUY >     A BUY"));
-        }else text(1,5,T("UP / DOWN TO CHANGE SUPPLIES"));
-        button(7,site?T("RETURN TO CAMP            A"):T("HIT THE TRAIL             A"),8);
+            card(CARD("1,5 LOT      COST $       B TIPS","1,6 < UNDO     BUY >     A BUY"));
+            num(AT(7,5),unit(row));num(AT(18,5),price(row));
+            flip(screen+128+(row&3)*128+(row&4)*16,64);
+        }else{text(AT(1,5),T("UP / DOWN TO CHANGE SUPPLIES"));bar(7);}
+        text(AT(2,7),site?T("RETURN TO CAMP            A"):T("HIT THE TRAIL             A"));
         break;
-    }
-    case ADVICE:banner(item(ITEMS,row));text(1,2,item(TIPS,row));
-        text(1,6,T("< > BUY / UNDO       B BACK"));break;
     case CAMP:
-        text(1,0,T("CAMP"));text(7,0,item(PLACES,site));num(30,0,j.miles);invert(0);
-        for(uint8_t i=0;i<14;i++){
-            int x=i<7?1:17,y=i%7+1;
-            uint16_t p=i==4?item(PACES,j.pace):i==5?item(DIETS,j.diet):i==9&&atPost()?T("STORE"):item(CAMPS,i);
-            text(x,y,p);
-            if(i==4||i==5)glyph(x+12,y,'>');
-            if(i==row)invert(y,i<7?0:64,64);
-        }
+        text(AT(17,3),atPost()?T("STORE"):T("FISH"));
+        flip(screen+128+(row%7)*128+row/7*64,64);
         break;
     case PARTY:
-        text(1,0,T("PARTY    HP    A TREAT   RX"));num(30,0,j.stock[MEDS]);invert(0);
-        for(int i=0;i<5;i++){
-            print(1,i+1,j.names[i]);num(11,i+1,j.health[i]);
-            text(14,i+1,item(SICK,j.health[i]?j.sick[i]:j.dead[i]));
-            if(!j.health[i])text(26,i+1,T("DEAD"));
+        for(uint8_t i=0;i<5;i++){
+            uint8_t at=AT(1,1)+i*32,hp=j.health[i];
+            print(at,j.names[i]);num(at+10,hp);
+            leaf(at+13,SICK,hp?j.sick[i]:j.dead[i]);
+            if(!hp)text(at+25,T("DEAD"));
         }
-        invert(row+1);
-        text(1,6,T("OX     LB      SHOT       $"));num(5,6,j.stock[OX]);num(13,6,j.stock[FOOD]);num(23,6,j.stock[SHOTS]);num(30,6,j.dollars);
-        text(1,7,T("COATS    WHEEL   AXLE   POLE"));num(7,7,j.stock[COATS]);
-        for(int i=0;i<3;i++)num(16+i*7,7,j.stock[WHEEL+i]);break;
+        bar(row+1);break;
     case DRIVE:case SCOUT:case SIGN:road();break;
-    case HUNT:case RAFT:case FERRY:case FISH:action();break;
+    case HUNT:hunting();break;
+    case FISH:
+        fishing();num(AT(28,0),(570-timer)/31);
+        text(AT(1,7),lineLB?T("STRAIN"):T("< > MOVE   A REEL    B RETURN"));break;
+    case FERRY:
+        loop(LOOP_FIELD+4+cause,timer);
+        text(AT(1,7),cause&&timer>40?T("TAKING ON WATER!"):T("HOLD TIGHT..."));break;
+    case RAFT:
+        rapids();
+        text(AT(2,7),timer>=375?T("     DOCK ON THE RIGHT >>>"):T("< > STEER   AVOID THE ROCKS"));break;
     case MAP:
-        fetch(CHARTS+row*768UL,screen+128,768);
-        text(1,0,item(PLACES,row));if(j.visited&(1UL<<row))text(23,0,T("VISITED"));
-        text(1,7,T("UP SCOUT  DN HISTORY  A READ"));break;
-    case HISTORY:
-        banner(item(PLACES,row));text(1,1,item(LEAVES,row));text(1,7,T("< > TRAIL NOTES       B BACK"));break;
-    case TALK:
-        fetch(LETTERS+latest()*512UL,screen,512);
-        text(2,4,chapter(latest()));text(1,7,T("A JOURNAL              B BACK"));invert(7);break;
+        loop(LOOP_CHART,row);
+        if(j.visited&(1UL<<row))text(AT(23,0),T("VISITED"));
+        break;
+    case TALK:{
+        uint8_t i=latest();
+        loop(LOOP_LETTER,i);text(AT(2,4),chapter(i));break;
+    }
     case STORY:{
-        uint16_t p=chapter(location);int choice=remembered(location);
+        uint16_t p=chapter(location);uint8_t choice=remembered(location);
         banner(p+96);
         if(choice){
-            text(2,2,p+310+(choice-1)*96);text(1,7,T("A CLOSE"));
+            text(AT(2,2),p+310+(choice-1)*96);text(AT(1,7),T("A CLOSE"));
         }else{
-            text(2,1,p+126);button(6,p+250,0);button(7,p+280,1);
+            text(AT(2,1),p+126);text(AT(2,6),p+250);text(AT(2,7),p+280);bar(6+row);
         }
         break;
     }
     case DIARY:
-        for(int i=0;i<8;i++){
-            int e=j.bookEvent[i]-1;if(e<0)continue;
-            num(4,i,j.bookMiles[i]);text(6,i,T("MI"));text(10,i,e>=32?item(PLACES,e-32):item(EVENTS,e));
+        for(uint8_t i=0;i<8;i++){
+            uint8_t e=j.bookEvent[i],at=i*32;if(!e)continue;
+            num(at+4,j.bookMiles[i]);text(at+6,T("MI"));
+            if(e>32)leaf(at+10,PLACES,e-33);else leaf(at+10,EVENTS,e-1);
         }
         break;
-    case TRADE:
-        banner(T("AT THE WAGON CIRCLE"));
-        text(2,2,T("GIVE"));num(12,2,lots[want]);text(15,2,item(ITEMS,want));
-        text(2,3,T("TAKE"));num(12,3,lots[offer]);text(15,3,item(ITEMS,offer));
-        text(2,6,T("UP WAIT ONE DAY"));text(2,7,T("A TRADE / 1 DAY      B BACK"));break;
-    case REST:
-        banner(T("UNDER THE STARS"));text(2,3,T("REST FOR       DAYS"));num(14,3,rest);
-        text(2,5,T("FOOD NEEDED        LB"));num(19,5,rest*alive()*(3-j.diet));
-        text(2,7,T("< > DAYS    A REST   B BACK"));break;
+    case TRADE:num(AT(12,2),lot(want));num(AT(12,3),lot(offer));break;
+    case REST:num(AT(19,5),rest*alive()*(3-j.diet));break;
     case FORK:{
-        banner(item(PLACES,site));int k=site==PASS?0:site==BLUES?2:4;
-        text(1,2,T("WHICH WAY?"));button(4,item(FORKS,k),0);button(5,item(FORKS,k+1),1);
-        glyph(1,7,'$');num(6,7,j.dollars);text(20,7,T("B CAMP"));break;
+        uint8_t k=site==PASS?0:site==BLUES?2:4;
+        leaf(AT(2,4),FORKS,k);leaf(AT(2,5),FORKS,k+1);bar(4+row);break;
     }
     case CROSS:
-        banner(item(PLACES,site));text(1,1,T("DEPTH      FT        RISK"));
-        num(7,1,j.depth/2);glyph(8,1,'.');glyph(9,1,j.depth%2?'5':'0');
-        for(int i=0;i<4;i++){
-            int y=i+3;
-            text(2,y,i==2&&site==SNAKE?T("GUIDE    COATS"):item(FERRYOPT,i));
-            if(i==2&&site==SNAKE)num(9,y,guideFee());
-            if(i==2&&site==BLUE_FORD)text(21,y,T("CLOSED"));
-            else if(i<3){num(24,y,hazard(i));glyph(25,y,'%');}
-            if(i==row)invert(y);
+        num(AT(8,1),j.depth/2);text(AT(9,1),j.depth&1?T(".5"):T(".0"));
+        for(uint8_t i=0;i<4;i++){
+            uint8_t at=AT(2,3)+i*32;
+            if(i==2&&site==SNAKE){text(at,T("GUIDE    COATS"));num(at+7,guideFee());}
+            else leaf(at,FERRYOPT,i);
+            if(i==2&&site==BLUE_FORD)text(at+19,T("CLOSED"));
+            else if(i<3){num(at+22,hazard(i));text(at+23,T("%"));}
         }
+        bar(3+row);break;
+    case INCIDENT:{
+        still(LOOP_INCIDENT+note);
+        const uint8_t at=AT(2,1);
+        if(note==ILL){print(at,j.names[victim]);leaf(at+9,SICK,cause);}
+        else if(note==BROKEN){leaf(at,ITEMS,part);num(at+14,j.stock[part]);text(at+16,T("SPARE"));}
+        else if(note==GRAVE){print(at,j.keepsake.lost);leaf(at+9,GRAVES,j.keepsake.ash);}
+        else {leaf(at,PLACES,site);num(at+24,j.miles);text(at+26,T("MI"));}
         break;
-    case INCIDENT:
-        banner(item(EVENTS,note));
-        fetch(INCIDENTS+(note*96u+((timer>>1)%96))*512UL,screen+256,512);
-        if(note==ILL){print(2,1,j.names[victim]);text(11,1,item(SICK,cause));}
-        else if(note==BROKEN){text(2,1,item(ITEMS,part));num(16,1,j.stock[part]);text(18,1,T("SPARE"));}
-        else if(note==GRAVE){print(2,1,j.keepsake.lost);text(11,1,item(GRAVES,j.keepsake.ash));}
-        else {text(2,1,item(PLACES,site));num(26,1,j.miles);text(28,1,T("MI"));}
-        text(2,6,item(OPTIONS,note));break;
+    }
     case ANSWER:
-        banner(T("TRAIL JOURNAL"));text(2,2,message);
-        if(message==T("DIED ON THE TRAIL")){print(2,4,j.names[victim]);text(11,4,item(SICK,cause));}
+        text(AT(2,2),message);
+        if(message==T("DIED ON THE TRAIL")){print(AT(2,4),j.names[victim]);leaf(AT(11,4),SICK,cause);}
         if(message==T("HUNT FINISHED")||message==T("FISHING FINISHED")){
-            num(5,4,message==T("HUNT FINISHED")?meat:catchLB);text(7,4,T("LB / ONE DAY"));
+            num(AT(5,4),message==T("HUNT FINISHED")?meat:catchLB);text(AT(7,4),T("LB / ONE DAY"));
         }
-        text(2,7,T("A CONTINUE"));break;
-    case EPITAPH:
-        banner(T("WHAT SHALL THE STONE SAY?"));
-        for(int i=0;i<4;i++)button(2+i,item(GRAVES,i),i);
         break;
+    case RESUME:bar(4+row);break;
+    case EPITAPH:bar(2+row);break;
     case ENDING:
-        banner(alive()?T("OREGON CITY"):T("THE TRAIL ENDS"));
+        text(AT(1,0),alive()?T("OREGON CITY"):T("THE TRAIL ENDS"));
         if(breakdown){
-            text(2,2,T("OXEN       CASH      FOOD"));num(9,2,j.stock[0]);num(19,2,j.dollars);num(30,2,j.stock[1]);
-            text(2,4,item(JOBS,j.job));glyph(13,4,'X');num(15,4,j.job+1);
+            card(CARD("2,2 OXEN      CASH      FOOD","9,2 {j.stock[OX]}","20,2 {j.dollars}","30,2 {j.stock[FOOD]}","2,4 {JOBS:j.job}","13,4 X","15,4 {j.job+1}"));
         }else{
-            text(2,2,T("DAYS          MILES"));num(10,2,j.elapsed);num(26,2,j.miles);
-            text(2,3,T("SURVIVORS     SCORE"));num(10,3,alive());num(26,3,score());
-            if(row)text(2,4,row==1?T("MADE THE DOCK"):T("MISSED THE DOCK"));
+            card(CARD("2,2 DAYS          MILES\nSURVIVORS     SCORE","12,2 {j.elapsed}","26,2 {j.miles}"));
+            num(AT(12,3),alive());num(AT(26,3),score());
+            if(row)text(AT(2,4),row==1?T("MADE THE DOCK"):T("MISSED THE DOCK"));
         }
-        if(alive())text(2,6,T("UP EPILOGUE    < > LEDGER"));
-        text(2,7,T("A CLOSE THE BOOK"));break;
+        if(alive())text(AT(2,6),T("UP EPILOGUE    < > LEDGER"));
+        break;
     case RECORDS:
         if(breakdown){
-            banner(T("TRAIL STAMPS       < > SCORES"));
-            for(int i=0;i<12;i++){
-                int x=i<6?1:17,y=1+i%6;
-                glyph(x,y,j.stamps&(1u<<i)?'+':'-');
-                text(x+2,y,item(STAMPS,i));
-            }
-            text(1,7,T("+ EARNED ON A WINNING JOURNEY"));
+            card(CARD("1,0 TRAIL STAMPS       < > SCORES","3,1 {*STAMPS 0-6}","19,1 {*STAMPS 6-12}","1,7 + EARNED ON A WINNING JOURNEY"));
+            for(uint8_t i=0;i<12;i++)
+                glyph(AT(1,1)+i%6*32+i/6*16,j.stamps&(1u<<i)?'+':'-');
             break;
         }
-        banner(T("TEN BEST            < > STAMPS"));
-        for(int i=0;i<10;i++){
-            int x=i<5?1:17,y=i%5+2;
-            num(x+1,y,i+1);Entry &e=j.keepsake.hall[i];
-            for(int n=0;n<3;n++)glyph(x+3+n,y,e.initials[n]);
-            num(x+12,y,e.score);
+        text(AT(1,0),T("TEN BEST            < > STAMPS"));
+        for(uint8_t i=0;i<10;i++){
+            uint8_t at=AT(1,2)+i%5*32+i/5*16;
+            Entry &e=j.keepsake.hall[i];
+            num(at+1,i+1);
+            for(uint8_t n=0;n<3;n++)if(e.initials[n])glyph(at+3+n,e.initials[n]);
+            num(at+12,e.score);
         }
         break;
     default:break;
     }
+    card(item(PAGES,mode));
     if(noticeTicks){
-        memset(screen+896,0,128);text(1,7,notice);invert(7);
+        memset(screen+896,0,128);text(AT(1,7),notice);bar(7);
     }
 }

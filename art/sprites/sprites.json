@@ -1,0 +1,154 @@
+{
+ "angler": {
+  "height": 24,
+  "frames": 4,
+  "anchor": [
+   36,
+   17
+  ]
+ },
+ "bear-far": {
+  "height": 24,
+  "frames": 16,
+  "anchor": [
+   18,
+   21
+  ]
+ },
+ "bear-near": {
+  "height": 32,
+  "frames": 16,
+  "anchor": [
+   26,
+   29
+  ]
+ },
+ "bison-far": {
+  "height": 24,
+  "frames": 16,
+  "anchor": [
+   20,
+   21
+  ]
+ },
+ "bison-near": {
+  "height": 32,
+  "frames": 16,
+  "anchor": [
+   26,
+   29
+  ]
+ },
+ "deer-far": {
+  "height": 32,
+  "frames": 16,
+  "anchor": [
+   16,
+   29
+  ]
+ },
+ "deer-near": {
+  "height": 40,
+  "frames": 16,
+  "anchor": [
+   24,
+   37
+  ]
+ },
+ "dock": {
+  "height": 48,
+  "frames": 6,
+  "anchor": [
+   26,
+   44
+  ]
+ },
+ "hunter": {
+  "height": 32,
+  "frames": 48,
+  "anchor": [
+   20,
+   28
+  ]
+ },
+ "rabbit-far": {
+  "height": 24,
+  "frames": 16,
+  "anchor": [
+   12,
+   21
+  ]
+ },
+ "rabbit-near": {
+  "height": 24,
+  "frames": 16,
+  "anchor": [
+   16,
+   21
+  ]
+ },
+ "raft": {
+  "height": 40,
+  "frames": 12,
+  "anchor": [
+   34,
+   37
+  ]
+ },
+ "rider-far": {
+  "height": 32,
+  "frames": 16,
+  "anchor": [
+   20,
+   29
+  ]
+ },
+ "rider-near": {
+  "height": 40,
+  "frames": 16,
+  "anchor": [
+   26,
+   37
+  ]
+ },
+ "rock": {
+  "height": 32,
+  "frames": 18,
+  "anchor": [
+   20,
+   25
+  ]
+ },
+ "splash": {
+  "height": 24,
+  "frames": 6,
+  "anchor": [
+   24,
+   20
+  ]
+ },
+ "trout": {
+  "height": 40,
+  "frames": 6,
+  "anchor": [
+   16,
+   9
+  ]
+ },
+ "trout-big": {
+  "height": 48,
+  "frames": 6,
+  "anchor": [
+   22,
+   11
+  ]
+ },
+ "trout-small": {
+  "height": 24,
+  "frames": 6,
+  "anchor": [
+   10,
+   6
+  ]
+ }
+}

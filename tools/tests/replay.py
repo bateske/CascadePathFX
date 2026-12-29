@@ -165,13 +165,14 @@ def camp(trip):
     assert word(trip.j, 30) > 0, 'missed the first hunt'
     tap('A U U U U U A A 600')
     capture('fish')
-    # Wait for the middle fish and reel twice with a break for line tension.
+    # Wait for the middle fish and reel twice with a break for line tension. The second pull
+    # is two ticks longer than it has to be, so it works at any phase of the clock.
     tap('310 A:285 150')
     capture('reel')
-    tap('A:302 110 B')
+    tap('A:350 110 B')
     capture('catch')
     trip.inspect()
-    assert word(trip.state['catchLB'], 0) == 21, 'missed the trout'
+    assert trip.state['catchLB'][0] == 21, 'missed the trout'
     tap('A U U U A 380')
     capture('saved')
     trip.inspect()
@@ -249,7 +250,13 @@ def journey(trip, long_way):
             tap('D A' if (site == 16) != long_way else 'A')
         elif mode == 17:
             capture('defense')
-            tap('LA:610 RA:665 LA:720 RA:1212 160')
+            # The first rider always comes from the left, the second down the diagonal
+            # from a side that depends on the mileage, the third from across.
+            here, there = 'RL' if word(trip.j, 24) & 1 else 'LR'
+            before = trip.j
+            tap(f'LA:1100 {here}UA:1900 {there}A:900 160')
+            trip.inspect()
+            assert (word(trip.j, 30), trip.j[67:72]) == (word(before, 30), before[67:72]), 'lost a night raid'
         elif mode == 18:
             tap('A R:2100')
             capture('rapids')
@@ -259,7 +266,7 @@ def journey(trip, long_way):
             assert site == 17 and word(trip.j, 24) == (2007 if long_way else 1871)
             assert all(trip.j[67:72]), 'lost a traveler'
             if long_way:
-                assert word(trip.state['row'], 0) == 1, 'missed the dock'
+                assert trip.state['row'][0] == 1, 'missed the dock'
             tap('U A B A 250 U')
             capture('scores')
             trip.inspect()

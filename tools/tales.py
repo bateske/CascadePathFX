@@ -17,7 +17,7 @@ TALES = (
     "The Platte runs thin as tea.\nFill the flour sacks here.\nNext store in 336 miles.",  # FORT KEARNEY
     "Walked toward that spire\nthree days straight. Still\nno sign of the house.",  # CHIMNEY ROCK
     "Trade for a spare axle.\nThe rocks ahead are just\nwaiting to try it.",  # FORT LARAMIE
-    "My brother cut his name here\nin '46. I crossed out the\nlast S. He never could spell",  # INDEPENDENCE ROCK
+    "My brother cut his name here\nin '46. I crossed out the\nlast S. He couldn't spell.",  # INDEPENDENCE ROCK
     "The Green is fast and deep.\nBridger adds 86 miles, but\nyou can buy food there.",  # SOUTH PASS
     "Hear those boulders rolling?\nWater twenty feet deep can\nturn a wagon like a leaf.",  # GREEN RIVER
     "Fresh horses? None left.\nFresh bread and new socks?\nNow you're talking.",  # FORT BRIDGER

@@ -5,4 +5,9 @@
 *.bin binary
 *.mp4 binary
 *.pgm binary
+*.wav binary
+*.arduboy binary
+*.wasm binary
+*.ttf binary
+*.woff2 binary
 deps/** -text

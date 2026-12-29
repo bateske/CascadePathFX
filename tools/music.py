@@ -22,7 +22,6 @@ TRACKS = [
     "Night Watch", "Columbia Rapids", "The Last Rose of Summer",
     "The Fishing Hole", "Gallopade Quadrille", "Axle Trouble",
     "Hull's Victory", "Hand Organ Hornpipe", "Last Light", "New York Gals",
-    "Tick", "Black Powder", "Trout", "Caution", "Snap", "Made It",
 ]
 
 # Movable do. 1..7 form the scale, 8 is the upper tonic, 9/a/b/c/d/e
@@ -392,28 +391,11 @@ def arrange(index):
     return mix.print_pcm(19.5 if quiet else 23)
 
 
-def effect(index):
-    duration = (.064, .384, .32, .256, .192, .48)[index-20]
-    mix = Mix(duration, index)
-    if index in (21, 24):
-        mix.add(0, impact(mix.rng, 1770, 170, 82, duration*.72, 1.35), .78)
-        mix.add(490, impact(mix.rng, 468, 133, 62, duration*.48, .49), .61)
-    else:
-        notes = {20: (76,), 22: (81, 88), 23: (78, 74), 25: (67, 71, 79)}[index]
-        for i, note in enumerate(notes):
-            length = duration / len(notes)
-            mix.add(i*length*RATE, instrument('box', note, length*.88), .66)
-    y = np.frombuffer(mix.print_pcm(22), dtype='u1').astype(float) - 128
-    y[:16] *= np.linspace(0, 1, 16)
-    y[-96:] *= np.linspace(1, 0, 96)
-    return np.rint(y+128).astype('u1').tobytes()
-
-
 def render(i):
     """Return a page-aligned unsigned mono 8 kHz PCM byte string."""
     if not 0 <= i < len(TRACKS):
         raise IndexError(i)
-    return arrange(i) if i < len(BOOK) else effect(i)
+    return arrange(i)
 
 
 if __name__ == '__main__':

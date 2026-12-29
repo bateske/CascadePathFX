@@ -12,7 +12,7 @@
 [![Issues](https://img.shields.io/github/issues/bateske/CascadePathFX)](https://github.com/bateske/CascadePathFX/issues)
 [![Arduboy](https://img.shields.io/badge/Arduboy-FX%20%7C%20FX--C%20%7C%20Mini-black)](https://arduboy.com)
 [![Display](https://img.shields.io/badge/OLED-128%20%C3%97%2064-black)](#the-camera)
-[![Game](https://img.shields.io/badge/AVR-25892%20bytes-925931)](BUILDING.md)
+[![Game](https://img.shields.io/badge/AVR-23442%20bytes-925931)](BUILDING.md)
 
 **[Download the game](https://github.com/bateske/CascadePathFX/releases/latest)**
 
@@ -24,20 +24,21 @@
 
 Choose a banker, carpenter or farmer. Name all five travelers, pick a departure month and pack supplies. The job with the smallest purse earns triple points. A carpenter can mend a broken wagon in a day. Everyone eats, even on a day spent waiting for the water to drop.
 
-<div align="center"><img src="docs/trail.gif" width="640" alt="Camera swinging around the moving wagon at South Pass"></div>
+<div align="center"><img src="docs/trail.gif" width="640" alt="The wagon rolling towards South Pass, seen from behind its shoulder"></div>
 
 - **18 stops.** Take a shorter path across the Green River basin or detour to Fort Bridger. Decide again in the Blue Mountains. At The Dalles, pay for the Barlow Road or try to dock a raft on the Columbia.
 - **54 journal chapters.** Each place draws one of three stories. Decisions change your supplies, cash or health. A clock, a crock of bread starter or a schoolhouse connects the first page to an ending.
 - **Living off the land.** Stalk game, fish at three depths, watch the line tension and defend your flour sacks at night. The Snake River guide asks for more coats if you have hunted heavily.
 - **A trail worth remembering.** Read the last eight events at camp, revisit decisions from the map and collect twelve stamps across successful journeys. An unsuccessful party can leave a grave for the next one.
-- **16 short films, 12 animated incident panels and 18 illustrated camp stories.** A match cut takes you from a traveler’s face to a turning wheel. The riders on the horizon become a pair of eyes. A storm closes over the wagon.
-- **20 music cues and six effects.** Hear *Oh! Susanna*, *Yankee Doodle*, *Home, Sweet Home* and variations on hornpipes and airs. [See the period scores and cue sheet](docs/MUSIC.md).
+- **16 short films, 12 animated incident panels and 18 illustrated camp stories.** The rising sun becomes the hub of a wheel. The deer you are hunting looks back out of the hunter’s eye. A flower saved from a wagon wheel on the first morning comes home on the last. Rain and snow have roads of their own.
+- **Sound for every film.** Thunder that catches up with its lightning, hooves in a ford, a gate opening on a lit yard. Each film has its own soundtrack, locked to the picture, and the band falls silent where the story needs it.
+- **20 music cues and 44 sound effects.** The rifle echoes off the hills, a trout takes the line with a twang, and the band steps back when a rock hits the raft. Hear *Oh! Susanna*, *Yankee Doodle*, *Home, Sweet Home* and variations on hornpipes and airs. [See the period scores and cue sheet](docs/MUSIC.md).
 
-<div align="center"><img src="docs/play.gif" width="640" alt="Side view of the wagon, a hunt, fishing, a wagon fire, a ford and rafting"></div>
+<div align="center"><img src="docs/play.gif" width="640" alt="Side view of the wagon, a hunt, a night raid, snow, fishing, a wagon fire, a ford and rafting"></div>
 
 ## Installation
 
-**Back up the existing flashcart and saves first.** This game takes 15,503,360 bytes of external data plus 8,192 bytes of saves. Installing it writes almost all of the 16 MiB chip. A direct upload can overwrite games already there. Reinstalling with the blank save file can clear your journey.
+**Back up the existing flashcart and saves first.** This game takes 12,390,144 bytes of external data plus 8,192 bytes of saves, about three quarters of the 16 MiB chip. A direct upload can overwrite games already there. Reinstalling with the blank save file can clear your journey.
 
 | Hardware | Get the right package |
 |---|---|
@@ -78,9 +79,11 @@ The game checkpoints at departure, landmarks and story decisions. Use **Save** o
 
 ## The camera
 
-The wagon body, hood and wheels are projected from world coordinates for the chase camera. The view changes height and angle as the road bends. Some scenery uses flat silhouettes placed in the 3D world. Other sequences use hand-drawn profiles and graphic cuts. All are rendered offline at the panel’s resolution. The ATmega32U4 streams the resulting one-bit images from the FX chip while running the simulation, playing music and drawing live controls and actors.
+The films are photographed, not plotted. Wagon, oxen, family, trees and weather are solid models in [a small studio](tools/studio), lit by one sun, moon, lantern or fire at a time. The shader decides whether each point is in the light or in the shadow before the picture becomes one bit, so there are no greys to dither and every shadow has a clean edge. The same models play in the driving views, the roadside scenes, the journal engravings and the hunting and river sprites.
 
-The profile camera has its own rolling and stationary panoramas, with changing skies. In the field the game composites independently moving sprites over the scenery. The sound clock supplies a game tick every 32 ms and a cinema frame every 64 ms.
+Everything is rendered offline at the panel’s resolution and packed on the FX chip. The ATmega32U4 unpacks one picture at a time straight into the screen buffer while running the simulation, playing music and drawing live controls and actors.
+
+The profile camera has its own rolling and resting panoramas, with changing weather. In the field the game composites independently moving sprites over the scenery. The sound clock supplies a game tick and a new picture every 32 ms.
 
 [Build and memory report](BUILDING.md) · [Playthrough tests](tools/tests/README.md) · [Sources and credits](CREDITS.md) · [Report a bug](https://github.com/bateske/CascadePathFX/issues/new)
 

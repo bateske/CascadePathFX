@@ -16,30 +16,25 @@ enum Site : uint8_t { POST, RIVER, VISTA, CHOICE };
 
 static uint8_t held,press,repeatAge;
 static uint16_t seed=47521;
-static int roll(uint8_t n){
+static uint8_t roll(uint8_t n){
     seed^=seed<<7;seed^=seed>>9;seed^=seed<<8;
     return seed%n;
 }
 static uint8_t musicFor(uint8_t site){
-    static const uint8_t songs[] PROGMEM={0,6,17,2,5,16,8,7,6,1,17,19,6,16,7,2,11,4};
-    return pgm_read_byte(songs+site);
+    return peek(D(0,6,17,2,5,16,8,7,6,1,17,19,6,16,7,2,11,4)+site);
 }
 static uint8_t filmMusic(uint8_t i){
-    static const uint8_t tracks[] PROGMEM={0,0,6,2,5,8,7,3,9,10,11,12,4,13,14,15};
-    return pgm_read_byte(tracks+i);
+    return peek(D(0,0,6,2,5,8,7,3,9,10,11,12,4,13,14,15)+i);
 }
-static int kind(uint8_t i){
-    static const uint8_t types[] PROGMEM={0,1,1,0,2,0,2,3,1,0,2,0,1,0,3,0,3,2};
-    return pgm_read_byte(types+i);
+static uint8_t kind(uint8_t i){
+    return peek(D(0,1,1,0,2,0,2,3,1,0,2,0,1,0,3,0,3,2)+i);
 }
 static uint8_t mileage(uint8_t i){
-    static const uint8_t miles[] PROGMEM={0,102,83,119,250,86,190,102,57,125,144,57,182,114,160,55,125,100};
-    return pgm_read_byte(miles+i);
+    return peek(D(0,102,83,119,250,86,190,102,57,125,144,57,182,114,160,55,125,100)+i);
 }
-static const uint8_t lengths[]={31,28,31,30,31,30,31,31,30,31,30,31};
-static const uint8_t lots[]={2,50,20,1,1,1,1,1};
-static const uint8_t prices[]={40,10,2,10,5,10,10,10};
-static const uint16_t caps[]={20,2000,9999,255,99,3,3,3};
+static uint8_t lot(uint8_t i){return peek(D(2,50,20,1,1,1,1,1)+i);}
+static uint8_t cost(uint8_t i){return peek(D(40,10,2,10,5,10,10,10)+i);}
+static uint16_t cap(uint8_t i){return peek2(W(20,2000,9999,255,99,3,3,3)+i*2);}
 struct Entry { uint16_t score; char initials[3]; uint8_t job; };
 struct Keepsake { Entry hall[10]; uint16_t grave; char lost[7]; uint8_t ash; };
 struct Journal {
@@ -59,77 +54,81 @@ struct Journal {
 static Journal j;
 static Mode mode, back;
 static uint16_t timer;
-static int row, edit, letter, rest, note, victim, cause, part, offer, want;
-static int baseline[NITEM];
+static uint8_t row, edit, letter, rest, note, victim, cause, part, offer, want;
 
 static uint16_t message,notice;
-static uint8_t noticeTicks,forecast,film=255,filmFrame,filmLength;
-static uint16_t anim;
-static uint8_t phaseOfDay(){return (anim>>2);}
+static uint8_t noticeTicks,forecast,film=255;
+static uint16_t filmFrame,anim;
+static struct{uint32_t at;uint16_t length;}__attribute__((packed)) reel;
 static Mode source,historySource;
-static int location,originalRow;
+static uint8_t location,originalRow;
 static bool a,b,sel,breakdown,chasing=true;
 static void toast(uint16_t t){notice=t;noticeTicks=42;}
-static void movie(uint8_t id,uint8_t track){
+static void movie(uint8_t id){
     film=id;filmFrame=0;
-    fetch(COUNTS+id,&filmLength,1);
-    play(track);
+    fetch(FILMS+id*6,&reel,6);
+    // Its tune starts from the top and its own sound runs beside it, 256 samples a picture.
+    song=255;play(filmMusic(id));effect(SFX_FILM+id);
 }
 static void title();
-static int dx,dy;
+static int8_t dx,dy;
 static int fit(int n,int lo,int hi){ return n<lo?lo:n>hi?hi:n; }
 static int dist(int n){ return n<0?-n:n; }
-static int looped(int n,int size){ return (n+size)%size; }
-static void enter(Mode m,int r=0){
-    // Let the incoming page spend all its pixels on the new decision.
-
+// Only one of these is ever on stage, so they share their memory.
+struct Target { int16_t x,y; int8_t v,k; uint8_t down; };
+static union { Target critters[3]; Target rocks[5]; uint16_t baseline[NITEM]; };
+// Wrap a value that is at most one lap out.
+static uint8_t looped(int8_t n,uint8_t size){ return n<0?n+size:n>=size?n-size:n; }
+static bool leafing(){return mode==BOOK||mode==MAP||(mode>=DIARY&&mode<=STORY)||mode==SCOUT||mode==HISTORY||mode==GUIDE;}
+static void enter(Mode m,uint8_t r=0){
     mode=m;row=r;timer=0;breakdown=false;noticeTicks=0;
+    if(leafing())effect(SFX_PAGE);
 }
-static void move(int n){ row=looped(row+dy,n); }
-static void lose(int k,int n){ j.stock[k]=fit(j.stock[k]-n,0,caps[k]); }
-static int alive(){
-    int n=0;
-    for(int i=0;i<5;i++) n+=(j.health[i]>0);
+static void move(uint8_t n){ row=looped(row+dy,n); }
+static void lose(uint8_t k,int n){ j.stock[k]=fit(j.stock[k]-n,0,cap(k)); }
+static uint8_t alive(){
+    uint8_t n=0;
+    for(uint8_t v:j.health)if(v)++n;
     return n;
 }
-static int pick(){
-    int v=roll(5);
-    for(int i=0;i<5&&!j.health[v];i++) v=(v+1)%5;
+static uint8_t pick(){
+    uint8_t v=roll(5);
+    for(uint8_t i=5;i--&&!j.health[v];)v=looped(v+1,5);
     return v;
 }
-static int grade(){
+static uint8_t grade(){
     int hp=0;
-    for(int i=0;i<5;i++)hp+=j.health[i];
+    for(uint8_t v:j.health)hp+=v;
     return fit(hp/(25*fit(alive(),1,5)),0,3);
 }
 static int stake(){ return 400*(4>>j.job); }
 static bool atPost(){return !j.left&&kind(j.target)==POST;}
 enum Trouble { ILL, BROKEN, THEFT, LOST_OX, FIRE, BERRIES, STUCK, GRAVE, TORNADO, WATER, BLIZZARD, NEIGHBOR };
 enum Record { GOT_GAME=12, TRADED, CROSSED, SWAMPED, BURIAL, RAPIDS, TROUT };
-static void logbook(int code){
-    for(int i=7;i>0;i--){
+static void logbook(uint8_t code){
+    for(uint8_t i=7;i;i--){
         j.bookMiles[i]=j.bookMiles[i-1];
         j.bookEvent[i]=j.bookEvent[i-1];
     }
     j.bookMiles[0]=j.miles;
     j.bookEvent[0]=code+1;
 }
-static int price(int item){
-    int p=prices[item];
-    int k=(j.target>=KEARNEY)+(j.target>=LARAMIE)+(j.target>=BRIDGER)+
+static int price(uint8_t item){
+    int p=cost(item);
+    uint8_t k=(j.target>=KEARNEY)+(j.target>=LARAMIE)+(j.target>=BRIDGER)+
         (j.target>=HALL)+(j.target>=BOISE)+(j.target>=WALLA);
     if(item==OX&&j.target!=HOME)p/=2;
     return (p*(4+k)+2)/4;
 }
-static int unit(int item){return item==OX&&j.target!=HOME?1:lots[item];}
-static int guideFee(){return fit(1+j.kills/4,1,6);}
+static uint8_t unit(uint8_t item){return item==OX&&j.target!=HOME?1:lot(item);}
+static uint8_t guideFee(){return fit(1+j.kills/4,1,6);}
 
 // Two 4 KiB sectors. Append 256-byte records, alternating sectors on wrap.
 // CRC and sequence protect the last intact checkpoint if a write is interrupted.
 #include "journal.h"
 static void camp(){enter(CAMP);play(3);}
 static void shop(){
-    for(int i=0;i<NITEM;i++)baseline[i]=j.stock[i];
+    memcpy(baseline,j.stock,sizeof baseline);
     enter(SHOP);
 }
 static void newGame(){
@@ -151,24 +150,23 @@ static void title(){
     enter(TITLE);
     play(0);
 }
-static uint16_t chapter(int i){
-    int draw=i==FINISH?j.edition+2:uint8_t(j.edition*(i*2+1)+i*31);
+static uint16_t chapter(uint8_t i){
+    uint8_t draw=i==FINISH?j.edition+2:uint8_t(j.edition*(i*2+1)+i*31);
     return STORIES+(i*3+draw%3)*512u;
 }
 struct Delta {int8_t kind,amount;};
-static int latest(){
-    int i=j.target;
+static uint8_t latest(){
+    uint8_t i=j.target;
     while(i&&!(j.visited&(1UL<<i)))--i;
     return i;
 }
-static int remembered(int i){
-    int n=(j.decisions[i/4]>>((i%4)*2))&3;
+static uint8_t remembered(uint8_t i){
+    uint8_t n=(j.decisions[i/4]>>((i%4)*2))&3;
     return n==3?0:n;
 }
-static void openStory(int site){
+static void openStory(uint8_t site){
     source=mode;originalRow=row;location=site;
     enter(STORY);
-    effect(20);
 }
 
 static void storyKeys(){
@@ -181,7 +179,7 @@ static void storyKeys(){
         int k=d.kind;
         int n=k<8?j.stock[k]:j.dollars;
         if(k<9&&(n+d.amount<0||(k==OX&&d.amount<0&&n+d.amount<1))){
-            toast(T("CANNOT AFFORD")); effect(23);return;
+            toast(T("CANNOT AFFORD")); effect(SFX_DENY);return;
         }
     }
     for(auto d:changes){
@@ -192,59 +190,61 @@ static void storyKeys(){
     }
     j.decisions[location/4]|=(row+1)<<((location%4)*2);
     if(location!=FINISH)checkpoint(true);
-    effect(22);
+    effect(SFX_SIGN);
 
 }
-static void depart(int dest){
+static void roll_out(){
+    enter(DRIVE);play(musicFor(j.target));effect(SFX_WHIP);
+}
+static void depart(uint8_t dest){
     j.left=j.leg=(dest==SODA&&j.target==BRIDGER)?162:
                  (dest==DALLES&&j.target==WALLA)?120:mileage(dest);
     j.target=dest;
-    enter(DRIVE);play(musicFor(dest));
+    roll_out();
 }
 static void answer(uint16_t msg){
     message=msg;
     enter(ANSWER);
 }
-static void death(int v,int why){
+static void death(uint8_t v,uint8_t why){
     logbook(BURIAL);
     j.health[v]=0;
     j.dead[v]=why;
 
     victim=v;cause=why;
     answer(T("DIED ON THE TRAIL"));
-    movie(11,12);
+    movie(11);
 }
-static void hurt(int v,int n,int why){
+static void hurt(uint8_t v,uint8_t n,uint8_t why){
     if(j.health[v]<=n)death(v,why);
     else j.health[v]-=n;
 }
 static void arrive(){
     j.visited |= (1UL<<j.target);
     logbook(32+j.target);
-    int r=j.target;
+    uint8_t r=j.target;
     j.depth=(r==GREEN?40:r==SNAKE?12:2)+roll(5)+((j.sky==2||j.sky==3)?3:0);
 
     if(r==FINISH){checkpoint(false);enter(ENDING);}
     else {checkpoint(true);enter(SIGN);}
-    static const uint8_t shots[] PROGMEM={1,2,2,3,4,3,5,6,2,3,7,3,2,3,6,3,10,12};
-    movie(pgm_read_byte(shots+r),musicFor(r));
+    movie(peek(D(1,2,2,3,4,3,5,6,2,3,7,3,2,3,6,3,10,12)+r));
 }
 
 // Sleep, trade, hunt and travel all spend days against the same clock.
 static bool day(bool sleep){
     j.elapsed++;
-    if(++j.day>lengths[j.month]){j.month=(j.month+1)%12;j.day=1;}
+    if(++j.day>peek(D(31,28,31,30,31,30,31,31,30,31,30,31)+j.month)){j.month=(j.month+1)%12;j.day=1;}
     bool high=(j.target>=ROCK&&j.target<=BRIDGER)||j.target==BLUES||j.target==DALLES;
     bool cold=j.month<2||j.month>=10||(high&&(j.month<4||j.month>=9));
-    int r=roll(100);
+    uint8_t r=roll(100);
     j.sky=cold?(r<47?4:5):r<9?3:r<27?2:r<51&&j.month>=5&&j.month<=7?1:0;
-    int n=alive(),food=n*(3-j.diet);
+    uint8_t n=alive(),food=n*(3-j.diet);
     bool hungry=j.stock[FOOD]<food;
     lose(FOOD,food);
-    int stress=(sleep?0:j.pace)+j.diet+(j.sky==1)+(cold?(j.stock[COATS]<n*2?3:1):0);
+    uint8_t stress=(sleep?0:j.pace)+j.diet+(j.sky==1)+(cold?(j.stock[COATS]<n*2?3:1):0);
     if(hungry)stress+=6;
-    for(int v=0;v<5;v++)if(j.health[v]){
-        int damage=(sleep?-11:-1)+stress+(j.sick[v]?5:0);
+    for(uint8_t v=0;v<5;v++)if(j.health[v]){
+        int8_t damage=(sleep?-11:-1)+stress+(j.sick[v]?5:0);
         if(hungry&&damage<5)damage=5;
         if(damage>=j.health[v]){death(v,hungry?9:j.sick[v]?j.sick[v]:8);return false;}
         j.health[v]=fit(j.health[v]-damage,1,100);
@@ -254,15 +254,17 @@ static bool day(bool sleep){
 }
 
 static void travel(){
+    uint8_t was=j.sky;
     if(!day(false))return;
-    int ground=j.target<=LARAMIE?18:12;
+    if(j.sky!=was&&j.sky>=2&&j.sky<=4)effect(SFX_RAIN+j.sky-2);   // rain, a storm, snow
+    uint8_t ground=j.target<=LARAMIE?18:12;
     int speed=ground+fit(j.stock[OX],0,10)-6+j.pace*4+roll(7)-3;
     if(j.sky==3||j.sky==4)speed-=6;
     if(!j.stock[OX])speed=2;
     int miles=fit(speed,1,j.left);
     j.left-=miles;j.miles+=miles;
     if(!j.left){arrive();return;}
-    int v=pick(),chance=roll(100);
+    uint8_t v=pick(),chance=roll(100);
     if(j.keepsake.grave>j.miles-miles&&j.keepsake.grave<=j.miles)note=GRAVE;
     else if(!j.sick[v]&&roll(100)<(3+j.diet*2+j.pace+(j.stock[COATS]<alive()?5:0)+(j.target==SNAKE?3:0))){
         note=ILL;
@@ -279,36 +281,37 @@ static void travel(){
     else if(chance<19&&j.sky==4)note=BLIZZARD;
     else if(chance<19&&j.sky==1)note=WATER;
     else if(chance==20&&j.stock[FOOD]>=50)note=NEIGHBOR;
-    else if(!j.stock[FOOD]){effect(23);answer(T("No food left.\nHunt or seek a trade!"));return;}
+    else if(!j.stock[FOOD]){effect(SFX_BAD);answer(T("No food left.\nHunt or seek a trade!"));return;}
     else return;
-    effect(20);
     logbook(note);
     enter(INCIDENT);
-    static const uint8_t scenes[] PROGMEM={7,15,9,1,8,13,6,11,8,2,8,7};
-    uint8_t scene=pgm_read_byte(scenes+note);
+    uint8_t scene=peek(D(7,15,9,1,8,13,6,11,8,2,8,7)+note);
     // Follow a relevant establishing shot with a moving incident panel.
-    if(note==BROKEN||note==THEFT||note==GRAVE||note==BLIZZARD||note==TORNADO)movie(scene,filmMusic(scene));
+    if(note==BROKEN||note==THEFT||note==GRAVE||note==BLIZZARD||note==TORNADO)movie(scene);
     else play(note==BERRIES||note==NEIGHBOR?18:note==ILL?12:9);
 }
-static void spend(int n){
+static void spend(uint8_t n){
     bool resting=mode==REST;
-    for(int i=0;i<n;i++)if(!day(true))return;
+    while(n--)if(!day(true))return;
     camp();
     if(resting&&j.stock[FOOD]){
-        effect(22);toast(T("RESTED"));
+        effect(SFX_DAWN);toast(T("RESTED"));
     }
 }
 static void hunt(bool raid=false);
 static void resolve(){
+    // Every answer has its own sound. A death on the way still tolls over it.
+    effect(peek((a?D(SFX_HEAL,SFX_HAMMER,SFX_COCK,SFX_OXBELL,SFX_BAD,SFX_GOOD,SFX_WHIP,SFX_CHOOSE,SFX_DAWN,SFX_DAWN,SFX_DAWN,SFX_GOOD)+note:
+                   D(SFX_BAD,SFX_HAMMER,SFX_BAD,SFX_BAD,SFX_BAD,SFX_GOOD,SFX_WHIP,SFX_BACK,SFX_BAD,SFX_BAD,SFX_BAD,SFX_BACK)+note)));
     switch(note){
     case ILL:
         if(a&&j.stock[MEDS]){
             lose(MEDS,1);j.sick[victim]=0;
-            effect(22);answer(cause==5?T("Set the arm at dusk."):T("On the mend by dawn."));
-        }else camp();
+            answer(cause==5?T("Set the arm at dusk."):T("On the mend by dawn."));
+        }else {effect(SFX_BAD);camp();}
         break;
     case BROKEN:
-        if(a&&j.stock[part]){lose(part,1);effect(20);enter(DRIVE);}
+        if(a&&j.stock[part]){lose(part,1);enter(DRIVE);}
         else spend(j.job==1?1:3);
         break;
     case THEFT:
@@ -320,7 +323,7 @@ static void resolve(){
         else {lose(OX,1);camp();}
         break;
     case FIRE: lose(FOOD,40);lose(COATS,1);camp();break;
-    case BERRIES: lose(FOOD,-25);effect(22);camp();break;
+    case BERRIES: lose(FOOD,-25);camp();break;
     case STUCK:spend(3);break;
     case TORNADO:
         if(a)spend(2);
@@ -338,7 +341,7 @@ static void resolve(){
         if(a){
             lose(FOOD,50);
             lose(MEDS,-1);
-            effect(22);answer(T("They gave us a spare tonic."));
+            answer(T("They gave us a spare tonic."));
         }else camp();
         break;
     default:camp();break;
@@ -348,96 +351,103 @@ static void resolve(){
 
 // Compass shooting. Walking turns the barrel. Holding A plants the hunter
 // and snaps a shot when an animal enters the sight after the reload.
-struct Target { int x,y,v,k; };
-static Target critters[3];
-static int px,py,ax,ay,endX,endY,load,meat,mark;
-static bool armed,raiding;
+static int16_t px,py,endX,endY;
+static int8_t ax,ay,mark;
+static uint8_t load,meat;
+static bool armed,raiding,striding;
 static void animal(Target &t){
     t.v=roll(2)?1:-1;
-    t.x=t.v>0?-10:138;
-    t.y=32+roll(71);
-    t.k=roll(4);
+    t.x=t.v>0?-28:155;
+    t.y=50+roll(53);
+    t.k=roll(4);t.down=0;
     if(t.k==2&&j.target>=PASS)t.k=3;
     if(t.k==3&&j.target<PASS)t.k=2;
 }
 static void hunt(bool raid){
-    if(!j.stock[SHOTS]){effect(23);answer(T("No bullets. Try trading."));return;}
-    if(!raid&&j.stock[FOOD]>=2000){effect(23);answer(T("No room in the wagon."));return;}
-    enter(HUNT);if(!raid)movie(14,14);else play(10);
-    px=64;py=68;ax=-1;ay=0;load=meat=0;mark=-1;armed=false;
+    if(!j.stock[SHOTS]){effect(SFX_DRY);answer(T("No bullets. Try trading."));return;}
+    if(!raid&&j.stock[FOOD]>=2000){effect(SFX_DENY);answer(T("No room in the wagon."));return;}
+    enter(HUNT);if(!raid)movie(14);else play(10);
+    // Far enough down the panel that his head is clear of the trees.
+    px=64;py=88;ax=-1;ay=0;load=meat=0;mark=-1;armed=false;
     raiding=raid;
     if(raid){
-        // Telegraph three flanks. Attackers converge on the wagon in turn.
-        int dir=j.miles&1?1:-1;
-        critters[0]={12,68,1,4};
-        critters[1]={64+42*dir,26,-dir,4};
-        critters[2]={116,68,-1,4};
+        // They ride in out of the dark one after the other. The second comes
+        // down across the clearing, so the barrel has to follow. The third comes
+        // from the other side again.
+        bool right=j.miles&1;
+        critters[0]={-28,88,1,4,0};
+        critters[1]={int16_t(right?155:-28),52,int8_t(right?-1:1),4,0};
+        critters[2]={int16_t(right?-28:155),88,int8_t(right?1:-1),4,0};
         return;
     }
     for(auto &t:critters)animal(t);
-    critters[0]={23,j.kills?32+roll(70):66,1,1};
-    critters[1].x=103;critters[1].y=39;
+    critters[0]={23,int16_t(j.kills?50+roll(52):86),1,1,0};
+    critters[1].x=103;critters[1].y=52;
 }
-static void stalk(int sx,int sy){
+static void stalk(int8_t sx,int8_t sy){
     if(!(held&A_BUTTON))armed=true;
     bool fire=armed&&(held&A_BUTTON);
+    striding=false;
     if(sx||sy){
         ax=sx;ay=sy;
         if(!fire&&!raiding){
+            striding=true;
+            if(anim%8==0)effect(SFX_STEP);
             px=fit(px+sx,8,119);
-            py=fit(py+sy,27,106);
+            py=fit(py+sy,48,106);
         }
     }
-    if(load)load--;
+    if(load&&--load==6)effect(SFX_COCK);   // ready again as it closes
     mark=-1;
     int nearest=300,reachWagon=99;
     for(int i=0;i<3;i++){
         auto &t=critters[i];
+        if(t.down){
+            if(!--t.down){if(raiding)t.k=-1;else animal(t);}
+            continue;
+        }
         if(raiding){
             if(t.k<0)continue;
-            if(timer>i*34&&timer%2){
+            if(timer>i*34){
                 t.x+=t.v;
-                if(t.y<py)t.y++;
+                if(t.y<py&&timer%3==0)t.y++;
             }
             reachWagon=fit(dist(t.x-px),0,reachWagon);
         }else{
             if(t.k<2||timer%2)t.x+=t.v;
-            if(t.x< -12||t.x>140)animal(t);
+            if(t.x< -30||t.x>157)animal(t);
         }
         if(t.x<0||t.x>127)continue;
         int x=t.x-px,y=t.y-py,d=x*ax+y*ay;
-        int reach=t.k==0?4:7;
+        int reach=peek(D(5,9,13,11,10)+t.k);
         if(d>=0&&d<nearest&&dist(x*ay-y*ax)<=reach*(ax&&ay?2:1)){
             mark=i;nearest=d;
         }
     }
+    if(raiding&&meat<3&&timer%16==1)effect(reachWagon<48?SFX_NEAR:SFX_FAR);
     if(!load&&j.stock[SHOTS]&&meat<100&&(a||(fire&&mark>=0))){
         load=13;lose(SHOTS,1);
-        effect(21);
+        effect(mark<0?SFX_SHOT:SFX_FELLED);
         endX=px+ax*128;endY=py+ay*128;
         if(mark>=0){
             auto &t=critters[mark];
             endX=t.x;endY=t.y;
 
-            if(raiding){
-                t.k=-1;
-                meat++;
-            }else{
+            t.down=44;
+            if(raiding)meat++;
+            else{
                 int result=t.k==0?8:t.k==1?57:100;
                 meat=fit(meat+result,0,100);
                 j.kills++;
-
-
-                animal(t);
             }
             mark=-1;
         }
     }
     if(raiding){
         if(meat==3){
-            if(!load){effect(22);answer(T("No more hoofbeats.\nThe wagon is safe."));}
-        }else if(b||!j.stock[SHOTS]||reachWagon<8){
-            lose(FOOD,75);effect(23);answer(T("They got our flour."));
+            if(!load){effect(SFX_GOOD);answer(T("No more hoofbeats.\nThe wagon is safe."));}
+        }else if(b||!j.stock[SHOTS]||reachWagon<13){
+            lose(FOOD,75);effect(SFX_BAD);answer(T("They got our flour."));
             if(!b){hurt(pick(),18,8);}
         }
         return;
@@ -446,30 +456,31 @@ static void stalk(int sx,int sy){
         meat=fit(meat,0,2000-j.stock[FOOD]);
         if(meat)logbook(GOT_GAME);
         lose(FOOD,-meat);
+        effect(meat?SFX_GOOD:SFX_BAD);
         if(day(false)){
             answer(T("HUNT FINISHED"));
         }
     }
 }
 
-static int hazard(int method){
+static uint8_t hazard(uint8_t method){
     if(method==2)return 2;
-    int d=j.depth;
+    uint8_t d=j.depth;
     if(!method)return d<=4?(j.target==BLUE_FORD?12:4):d<=6?32:90;
     return d<4?53:10+(j.sky==3?15:0)+(j.target==SNAKE?12:0);
 }
 static void crossing(){
     if(row==3){
-        if(day(true)){j.depth=fit(j.depth+roll(5)-3,j.target==GREEN?38:2,50);effect(20);}
+        if(day(true)){j.depth=fit(j.depth+roll(5)-3,j.target==GREEN?38:2,50);effect(SFX_DAWN);}
         return;
     }
     if(row==2){
-        if(j.target==BLUE_FORD){effect(23);toast(T("CLOSED"));return;}
+        if(j.target==BLUE_FORD){effect(SFX_DENY);toast(T("CLOSED"));return;}
         if(j.target==SNAKE?j.stock[COATS]<guideFee():j.dollars<5){
-            effect(23);toast(j.target==SNAKE?T("COATS?"):T("CASH?"));return;
+            effect(SFX_DENY);toast(j.target==SNAKE?T("COATS?"):T("CASH?"));return;
         }
     }
-    int method=row,risk=hazard(row);
+    uint8_t method=row,risk=hazard(row);
     if(!day(false))return;
     if(method==2){
         if(j.target==SNAKE)lose(COATS,guideFee());
@@ -477,7 +488,7 @@ static void crossing(){
     }
     cause=roll(100)<risk;
     enter(FERRY,method);play(6);
-    effect(20);
+    effect(SFX_LAUNCH);
 }
 static void landed(){
     logbook(cause?SWAMPED:CROSSED);
@@ -487,35 +498,38 @@ static void landed(){
         answer(T("Wagon swamped! Lost one ox,\nup to 65 lb and 15 shots."));
         if(roll(5)==0)death(pick(),10);
         else hurt(pick(),20,10);
-    }else {toast(T("ACROSS"));effect(22);}
+    }else {toast(T("ACROSS"));effect(SFX_GOOD);}
 }
 
-static Target rocks[5];
-static int boat,drift,hits;
+static int16_t boat;
+static int8_t drift;
+static uint8_t hits;
 static void raft(){
-    enter(RAFT);movie(10,11);
-    boat=64*8;drift=hits=0;
+    enter(RAFT);movie(10);
+    boat=64*8;drift=hits=load=0;
     int y=-15;
     for(auto &t:rocks){t.x=27+roll(76);t.y=y;y-=37;}
 }
-static void steer(int sx){
+static void steer(int8_t sx){
     if(timer<=52){if(a)timer=52;return;}
-    if(timer==375)effect(23);
+    if(timer==375)effect(SFX_LANDING);   // someone is ringing for him
+    if(sx&&timer%14==0)effect(SFX_PADDLE);
 
     drift=fit(drift+sx*3,-17,17);
     if(!sx)drift=drift*7/8;
-    boat=fit(boat+drift,23*8,105*8);
+    boat=fit(boat+drift,23*8,94*8);   // the landing stage stays in sight beside him
+    if(load)load--;   // white water after a blow
     for(auto &t:rocks){
         t.y+=2;
         if(t.y>127&&timer<348){t.y-=185;t.x=25+roll(78);}
-        if(t.y>=86&&t.y<=87&&dist(t.x-boat/8)<14){
-            effect(23);hits++;lose(FOOD,40);lose(SHOTS,10);
-            int now=timer,v=pick();
+        if(t.y>=86&&t.y<=87&&dist(t.x-boat/8)<18){
+            effect(SFX_ROCK);hits++;lose(FOOD,40);lose(SHOTS,10);
+            load=18;drift=t.x<boat/8?17:-17;   // it goes under the logs and throws them aside
+            uint16_t now=timer;uint8_t v=pick();
             hurt(v,24,10);
             if(mode!=RAFT){
                 if(!alive())return;
-                mode=RAFT;timer=now;film=255;
-
+                mode=RAFT;timer=now;film=255;effect(SFX_TOLL);
             }
         }
     }
@@ -526,8 +540,8 @@ static void steer(int sx){
         j.target=FINISH;
         j.visited|=1UL<<FINISH;
         logbook(RAPIDS);
-        checkpoint(false);effect(20);
-        enter(ENDING,dock?1:2); movie(12,4);
+        checkpoint(false);
+        enter(ENDING,dock?1:2); movie(12);
     }
 }
 
@@ -563,13 +577,13 @@ static void honor(){
     checkpoint(false);
 }
 
-static void adjustShop(int step){
+static void adjustShop(int8_t step){
     if(row==NITEM)return;
     int total=j.stock[row]+step*unit(row),money=j.dollars-step*price(row);
-    if(money<0||total>caps[row]||total<baseline[row]){
-        effect(23);toast(money<0?T("CASH?"):total>caps[row]?T("FULL"):T("EMPTY"));return;
+    if(money<0||total>int(cap(row))||total<int(baseline[row])){
+        effect(SFX_DENY);toast(money<0?T("CASH?"):total>int(cap(row))?T("FULL"):T("EMPTY"));return;
     }
-    j.stock[row]=total;j.dollars=money;effect(20);
+    j.stock[row]=total;j.dollars=money;effect(SFX_COIN);
 }
 static void bargain(){
     // Coming back to the same camp on the same day gives the same deal.
@@ -579,51 +593,54 @@ static void bargain(){
     enter(TRADE);
 }
 static void proceed(){
-    if(j.left){enter(DRIVE);play(musicFor(j.target));return;}
+    if(j.left){roll_out();return;}
     if(j.target==FINISH){enter(ENDING);return;}
     if(kind(j.target)==CHOICE)enter(FORK);
     else if(kind(j.target)==RIVER)enter(CROSS);
-    else if(j.target==HOME&&!j.stock[OX]){effect(23);shop();}
+    else if(j.target==HOME&&!j.stock[OX]){effect(SFX_DENY);shop();}
     else depart(j.target+1);
 }
 static void choose(){
     if(j.target==DALLES){
         if(!row)raft();
         else if(j.dollars>=10){j.dollars-=10;depart(FINISH);}
-        else effect(23);
+        else effect(SFX_DENY);
     }else depart(j.target==PASS?(row?BRIDGER:GREEN):(row?WALLA:DALLES));
 }
 // Drift the lure into a lane, reel in short pulls. Deep fish fight longer.
-static int hookX,hookY, strain, catchLB, lineLB;
-static int poolX(int i){
-    int x=(timer*(3-i)/2+i*47)%156;
-    return i==1?142-x:x-14;
+static uint8_t hookX,hookY, strain, catchLB, lineLB;
+static int poolX(uint8_t i){
+    int x=(timer*(3-i)/2+i*57)%178;
+    return i==1?152-x:x-25;
 }
-static void angling(int sx){
+static void angling(int8_t sx){
     if(b||timer>=540||catchLB==100){
         lose(FOOD,-catchLB);
         if(catchLB)logbook(TROUT);
+        effect(catchLB?SFX_GOOD:SFX_BAD);
         if(day(false)){
             answer(T("FISHING FINISHED"));
         }
         return;
     }
     bool reel=(held&A_BUTTON);
-    hookX=fit(hookX+sx*2,8,119);
+    hookX=fit(hookX+sx*2,36,119);   // the boat lies to the left of the line
     hookY=fit(hookY+(reel?-2:1),49,107);
+    if(timer==1)effect(SFX_PLOP);
+    if(reel&&hookY>49&&!(anim&3))effect(SFX_REEL);
     if(!lineLB){
         for(int i=0;i<3;i++)if(dist(hookX-poolX(i))<9&&dist(hookY-(64+i*20))<6){
             lineLB=9+i*12;
-            strain=0;effect(23);
+            strain=0;effect(SFX_BITE);
         }
     }else{
         strain=fit(strain+(reel?7:-12),0,100);
         if(strain==100){
-            lineLB=0;hookY=49;effect(24);toast(T("SNAP!"));
+            lineLB=0;hookY=49;effect(SFX_SNAP);toast(T("SNAP!"));
         }else if(hookY==49){
             catchLB=fit(catchLB+lineLB,0,100);lineLB=0;
-            effect(22);
-        }else if(strain>=70&&reel&&strain<77)effect(23);
+            effect(SFX_LAND);
+        }else if(strain>=70&&reel&&strain<77)effect(SFX_CREAK);
     }
 }
 static void campAction(){
@@ -631,18 +648,18 @@ static void campAction(){
     case 0:proceed();break;
     case 1:enter(PARTY);break;
     case 2:hunt();break;
-    case 3:rest=2;enter(REST);movie(7,3);break;
+    case 3:rest=2;enter(REST);movie(7);break;
     case 4:case 5:break;
     case 6:bargain();break;
     case 7:back=CAMP;enter(MAP,latest());break;
     case 8:enter(TALK);break;
     case 10:enter(DIARY);break;
-    case 11:checkpoint(true);toast(T("SAVED"));effect(25);break;
+    case 11:checkpoint(true);toast(T("SAVED"));effect(SFX_CLASP);break;
     case 12:mute();toast(T("AUDIO TOGGLED"));break;
-    case 13:checkpoint(true);title();break;
+    case 13:checkpoint(true);effect(SFX_CLASP);title();break;
     case 9:
         if(atPost())shop();
-        else {enter(FISH);movie(13,13);hookX=64;hookY=49;lineLB=catchLB=0;}
+        else {enter(FISH);movie(13);hookX=64;hookY=49;lineLB=catchLB=0;}
         break;
     }
 }
@@ -652,22 +669,27 @@ static void update(uint8_t now){
     repeatAge=now==held?repeatAge+1:0;
     held=now;
     a=press&A_BUTTON;b=press&B_BUTTON;
-    int sx=!!(held&RIGHT_BUTTON)-!!(held&LEFT_BUTTON);
-    int sy=!!(held&DOWN_BUTTON)-!!(held&UP_BUTTON);
+    int8_t sx=!!(held&RIGHT_BUTTON)-!!(held&LEFT_BUTTON);
+    int8_t sy=!!(held&DOWN_BUTTON)-!!(held&UP_BUTTON);
     bool repeat=repeatAge==0||(repeatAge>=11&&repeatAge%3==2);
     dx=repeat?sx:0;dy=repeat?sy:0;
     sel=press&UP_BUTTON;
     anim++;
     if(noticeTicks)--noticeTicks;
     if(film!=255){
-        if(a||b||(!(anim&1)&&++filmFrame>=filmLength)){
-            film=255;
+        if(a||b||filmFrame>=reel.length){
+            film=255;hush();
+            if(mode==SIGN)play(musicFor(j.target));
+            if(a||b)effect(SFX_TICK);
             if(mode==CINEMA)enter(ARCHIVE,row);
         }
         return;
     }
     ++timer;
-    if(mode!=HUNT&&mode!=DRIVE&&mode!=RAFT&&mode!=FISH&&(press||dx||dy))effect(20);
+    if(mode!=HUNT&&mode!=RAFT&&mode!=FISH&&mode!=FERRY){
+        if(a||b)effect(a?SFX_CHOOSE:SFX_BACK);
+        else if(mode==DRIVE?press:dx||dy)effect(mode==NAME?SFX_LETTER:leafing()&&mode!=BOOK&&mode!=STORY?SFX_PAGE:SFX_TICK);
+    }
     switch(mode){
     case TITLE:
         roll(251);
@@ -687,7 +709,7 @@ static void update(uint8_t now){
         break;
     case ARCHIVE:
         row=looped(row+dx+dy,16);
-        if(a){enter(CINEMA,row);movie(row,filmMusic(row));}
+        if(a){enter(CINEMA,row);movie(row);}
         if(b)title();
         break;
     case HISTORY:
@@ -704,20 +726,19 @@ static void update(uint8_t now){
 
         if(b){title();break;}
         if(row>=5&&row<7&&(a||dx)){
-            int inc=dx?dx:1;
+            int8_t inc=dx?dx:1;
             if(row==5)j.job=looped(j.job+inc,3);
             else j.month=looped(j.month-2+inc,5)+2;
         }else if(a){
             if(row<5){edit=row;letter=0;enter(NAME);}
             else{
-                static const uint16_t stock[]={6,500,60,8,3,1,1,1};
                 j.dollars=stake();
                 for(int i=0;i<NITEM;i++){
                     j.stock[i]=baseline[i]=0;
                     if(j.job==2&&i==FOOD)j.stock[i]=300;
                     else if(j.job==2&&i==COATS)j.stock[i]=5;
-                    else j.stock[i]=stock[i];
-                    j.dollars-=j.stock[i]/lots[i]*prices[i];
+                    else j.stock[i]=peek2(W(6,500,60,8,3,1,1,1)+i*2);
+                    j.dollars-=j.stock[i]/lot(i)*cost(i);
                 }
                 enter(SHOP,NITEM);
             }
@@ -727,7 +748,7 @@ static void update(uint8_t now){
         auto s=j.names[edit];
         for(int i=0;i<6;i++)if(s[i]==0)s[i]=' ';
         if(dy){
-            int c=s[letter]==' '?26:s[letter]-'A';
+            int8_t c=s[letter]==' '?26:s[letter]-'A';
             c=looped(c-dy,27);s[letter]=c==26?' ':'A'+c;
         }
         letter=looped(letter+dx,6);
@@ -742,8 +763,8 @@ static void update(uint8_t now){
         move(NITEM+1);
         if((press&B_BUTTON)&&row!=NITEM){enter(ADVICE,row);break;}
         if(a&&row==NITEM){
-            if(j.stock[OX]<2&&j.target==HOME){effect(23);row=0;break;}
-            if(!j.target){depart(KANSAS);movie(1,0);}
+            if(j.stock[OX]<2&&j.target==HOME){effect(SFX_DENY);row=0;break;}
+            if(!j.target){depart(KANSAS);movie(1);}
             else camp();
             checkpoint(true);
         }else if(b){
@@ -765,9 +786,9 @@ static void update(uint8_t now){
         move(5);
         if(b)camp();
         else if(a){
-            if(!j.stock[MEDS]||!j.health[row]||(!j.sick[row]&&j.health[row]==100)){effect(23);break;}
+            if(!j.stock[MEDS]||!j.health[row]||(!j.sick[row]&&j.health[row]==100)){effect(SFX_DENY);break;}
             lose(MEDS,1);j.sick[row]=0;j.health[row]=fit(j.health[row]+25,0,100);
-            effect(22);toast(T("HEALED"));
+            effect(SFX_HEAL);toast(T("HEALED"));
         }
         break;
 
@@ -802,11 +823,11 @@ static void update(uint8_t now){
     case TRADE:
         if(b)camp();
         else if(a){
-            if(j.stock[want]<lots[want]||j.stock[offer]+lots[offer]>caps[offer]){effect(23);break;}
-            lose(want,lots[want]);lose(offer,-lots[offer]);
+            if(j.stock[want]<lot(want)||j.stock[offer]+lot(offer)>cap(offer)){effect(SFX_DENY);break;}
+            lose(want,lot(want));lose(offer,-lot(offer));
             logbook(TRADED);
-            if(day(false)){effect(22);camp();}
-        }else if(sel&&day(false))bargain();
+            if(day(false)){effect(SFX_GOOD);camp();}
+        }else if(sel&&day(false)){effect(SFX_DAWN);bargain();}
         break;
     case REST:
         rest=fit(rest+dx-dy,1,9);
@@ -817,10 +838,14 @@ static void update(uint8_t now){
     case CROSS:move(4);if(b)camp();else if(a)crossing();break;
     case FERRY:
 
-        if(timer==40&&cause)effect(23);
+        if(timer==40&&cause)effect(SFX_SWAMP);
         if(timer>=74)landed();
         break;
-    case INCIDENT:if(a||b)resolve();break;
+    case INCIDENT:
+        // How each trouble makes itself known, once the film is over.
+        if(timer==1)effect(peek(D(SFX_COUGH,SFX_SPLIT,SFX_NEAR,SFX_OXBELL,SFX_FIRE,SFX_DAWN,SFX_MUD,SFX_GUST,SFX_THUNDER,SFX_PLOP,SFX_GUST,SFX_WHISTLE)+note));
+        if(a||b)resolve();
+        break;
     case ANSWER:
         if(a||b){
             if(!alive())enter(EPITAPH);
@@ -834,7 +859,7 @@ static void update(uint8_t now){
         if(a){
             auto &k=j.keepsake;
             k.grave=j.miles;k.ash=row;memcpy(k.lost,j.names[0],7);
-            checkpoint(false);enter(ENDING);
+            checkpoint(false);effect(SFX_CHISEL);enter(ENDING);
         }
         break;
     case ENDING:
