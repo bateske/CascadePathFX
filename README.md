@@ -12,7 +12,7 @@
 [![Issues](https://img.shields.io/github/issues/bateske/CascadePathFX)](https://github.com/bateske/CascadePathFX/issues)
 [![Arduboy](https://img.shields.io/badge/Arduboy-FX%20%7C%20FX--C%20%7C%20Mini-black)](https://arduboy.com)
 [![Display](https://img.shields.io/badge/OLED-128%20%C3%97%2064-black)](#the-camera)
-[![Game](https://img.shields.io/badge/AVR-25120%20bytes-925931)](BUILDING.md)
+[![Game](https://img.shields.io/badge/AVR-25142%20bytes-925931)](BUILDING.md)
 
 **[Play it in the saloon](https://bateske.github.io/CascadePathFX/) · [Download the game](https://github.com/bateske/CascadePathFX/releases/latest)**
 

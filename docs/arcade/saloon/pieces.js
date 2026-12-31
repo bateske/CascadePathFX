@@ -43,7 +43,7 @@ void main() {
   vec3 c = view(b, lod);
   float low = smoothstep(.25, -.25, b.y);
   { float y = b.y - .015, band = exp(-y * y * (y > 0. ? 34. : 160.)), streak = .55 + .9 * fbm(vec2(b.x * 5. + t * .006, b.y * 34.)); c *= 1. / (.80 + lum(c) * 1.05); // warm where the sun went, then pale, then the blue of the coming night
-      vec3 hue = uDusk / max(max(uDusk.r, uDusk.g), max(uDusk.b, .001)), high = mix(vec3(.80, .92, 1.16), vec3(.52, .66, 1.02), smoothstep(.10, .42, y)), warm = mix(hue * 1.15 + .08, vec3(1.10, .98, .80), smoothstep(.03, .17, y + .05 * (streak - 1.))); c = mix(c, (lum(c) * .72 + c * .28) * mix(warm, high, smoothstep(.10, .30, y + .06 * (streak - 1.))) * 1.12, uMistK.y * .82);
+      vec3 hue = uDusk / max(max(uDusk.r, uDusk.g), max(uDusk.b, .001)), high = mix(vec3(.90, .97, 1.10), mix(vec3(.80, .92, 1.16), vec3(.52, .66, 1.02), smoothstep(.10, .42, y)), max(uZoomB.w, uNight.x)), warm = mix(hue * 1.15 + .08, vec3(1.10, .98, .80), smoothstep(.03, .17, y + .05 * (streak - 1.))); c = mix(c, (lum(c) * .72 + c * .28) * mix(warm, high, smoothstep(.10, .30, y + .06 * (streak - 1.))) * 1.12, uMistK.y * .82);
       c += uDusk * band * streak * (.30 + .75 * exp(-sq(b.x - .12) * 3.)); // the last light, never the same colour twice
     if (uMistK.z > 0.) { float far = .030 + .075 * (fbm(vec2(b.x * 5., 3.)) - .33), near = -.004 + .070 * (fbm(vec2(b.x * 13., 9.)) - .25) + .010 * abs(vnoise(vec2(b.x * 210., 1.)) - .4), e = .0035; vec3 k = c; c = mix(c, k * .50 + uHazeC * .05, smoothstep(e, -e, b.y - far) * uMistK.z); c = mix(c, k * .20 + uHazeC * .03, smoothstep(e * .5, -e * .5, b.y - near) * uMistK.z); } // hills, where the picture has none
     if (uMarch > 0) { vec4 m = mist(uEye, normalize(v + (uLook[0] * wob.x + uLook[1] * wob.y) * .012), uLook[0], uLook[2], uHazeC * .15 + uDusk * .14, uHazeC * .46 + uDusk * 1.25, t); c = c * m.a + m.rgb; } }
@@ -53,12 +53,13 @@ void main() {
   if (uKind.w > 0.) { float f = fbm(vec2(b.x * 4. + t * .55, b.y * 9. + sin(t * .3))) + .5 * fbm(vec2(b.x * 14. + t * 1.4, b.y * 24.)); c = mix(c, uHazeC * .40, sat(uKind.w * (f - .22) * (.55 + .7 * low))); }
   if (uZoom.w > 0.) { vec3 c0 = c; // the storm breaks, far off, where the sun went down
     vec2 k = (b - vec2(.012, -.030)) * vec2(13., 21.); float cloud = fbm(vec2(b.x * 26. + t * .012, b.y * 95.)), low_ = smoothstep(-.085, -.05, b.y); c *= mix(.62, 1.25, cloud) * vec3(.80, .92, 1.08);
-    c += (vec3(1., .40, .10) * exp(-dot(k, k) * .55) * (.35 + 1.5 * cloud * cloud) + vec3(1., .74, .36) * 1.5 * exp(-dot(k, k) * 5.)) * low_ * vec3(.50, .42, .36); c = mix(c, uHazeC * .45, .16 + .2 * low); c = mix(c0, c, uZoom.w);
+    c += (vec3(1., .40, .10) * exp(-dot(k, k) * .55) * (.35 + 1.5 * cloud * cloud) + vec3(1., .74, .36) * 1.5 * exp(-dot(k, k) * 5.)) * low_ * vec3(.50, .42, .36) * uZoomB.w; c = mix(c, uHazeC * .45, .16 + .2 * low); c = mix(c0, c, uZoom.w);
     if (uBolt.z > 0.) { float y = b.y * 7., x = b.x - uBolt.x, w = (fbm(vec2(y * 1.3, uBolt.y)) - .47) * .30 + (vnoise(vec2(y * 6., uBolt.y + 9.)) - .5) * .035, k2 = abs(x - w), up = smoothstep(-.10, -.04, b.y); c += uBolt.z * up * (vec3(5.5, 6.2, 8.5) * smoothstep(.0045, .0008, k2) + vec3(.35, .42, .75) * exp(-k2 * 26.)); } }
   c *= uFlash;
   // old glass: dirt in the corners, frost when it is cold, and the room in it
   vec2 e2 = min(vS.xy, 1. - vS.xy) * vec2(1.3, .85); float e = min(e2.x, e2.y), dirt = smoothstep(.20, 0., e + .10 * fbm(g * 22.)) * .5 + .10 * fbm(g * 9.); c = mix(c, lum(c) * vec3(.42, .36, .28), dirt * .75); if (mild > 0.) c = mix(c, view(b, 6.) * vec3(.62, .64, .66) + (uViewC * vec3(.30, .33, .36) + uHazeC * .055) * uFlash, mild * .84);
   if (ice.x > 0.) c = mix(c, view(b, 5.5) * .40 + uViewC * vec3(.86, .94, 1.06) * (.18 + 3.0 * ice.y * ice.y + .6 * ice.y + 1.6 * (ice.z + ice.w)), ice.x * .96);
+  c = mix(c, lum(c) * vec3(.95, 1., 1.07), uMistK.w); // a closed sky has no colour of its own
   vec3 n = normalize(vec3(1., wob.y * .10, -wob.x * .10)); if (d.z > 0.) n = normalize(n + vec3(0, d.y, -d.x) * .75 * d.z);
   vec3 r = reflect(v, n), A = (uRoomB - vP) / r, B = (uRoomA - vP) / r, m = max(A, B); float k = min(m.x, min(m.y, m.z)), fr = .04 + .96 * pow(1. - sat(-dot(v, n)), 5.); c *= 1. - d.z * .42 * smoothstep(.25, .95, length(d.xy)) * (.5 + .5 * d.y); vec3 q = vP + r * max(k, .01) - uProbe;
   o0 = vec4(c * (1. - fr) + textureLod(uEnv, q, .8).rgb * uEnvGain * fr, 1); o1 = vec4(oct(n), .05, -1); o2 = vec4(moved(vNow, vOld, uJit.xy), 0, 0); seal();

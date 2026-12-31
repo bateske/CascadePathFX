@@ -101,7 +101,7 @@ python tools/saloon/cards.py all
 | `film.js` | The game on the round glass with a thin black line between its pixels and a faint glow around the lit ones, ambient occlusion, reflections gathered over many frames, the two street windows, which are drawn last because one looks through their drops and ice into the finished room, light shafts, upscaling, depth of field, bloom and the final grade |
 | `oracle.js` | The game's own rules for a day on the trail, written down a second time: from the number in its memory that all luck is rolled from it knows the skies and troubles of the coming days, or how likely they are |
 | `trail.js` | Brings the weather of the journey into the saloon a little ahead of the game and blends it without any other limit, lets the wind get up before a tornado, and keeps the hour: how spent the company is by the days since its last camp, its health, its pace and its sick |
-| `days.js` | The ten skies and how they blend, what turns up before anybody sets out, how hard it rains or snows from minute to minute, and what each hour from dawn to night makes of them |
+| `days.js` | The ten skies and how they blend, what turns up before anybody sets out, how hard it rains or snows from minute to minute, and what each hour from dawn to night makes of them. Sun and falling rain or snow never meet: clouds close first, in no less than four seconds (`shut`), and open when nothing falls any more. `grey` and `late` tell the side window how closed the sky is and how much of the evening is in it |
 | `weather.js` | The wind and what it carries, lightning |
 | `fire.js` | Burning gas in the lanterns, small three-dimensional fluids on the graphics card: one for every flame on the higher steps, shared ones on the lower |
 | `glass.js`, `frost.js` | Drops on the panes that hit, gather and run down, a two-dimensional fluid of particles; frost and breath, which begin at the foot of every pane, where the glass is coldest, and reach furthest on the lowest ones |
@@ -205,7 +205,7 @@ To publish a new version of the game, copy the tested `build/CascadePathFX.ardub
 
 | Resource | v1.2.0 |
 |---|---:|
-| Flash program, each target | 25,120 of 28,672 bytes |
+| Flash program, each target | 25,142 of 28,672 bytes |
 | Static SRAM including 1,024-byte screen and 256-byte audio buffer | 1,828 of 2,560 bytes |
 | Available before stack use | 732 bytes |
 | Minimum remaining stack margin observed in Ardens | 600 bytes |

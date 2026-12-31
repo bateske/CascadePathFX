@@ -6,6 +6,8 @@
 // Light is in one unit throughout: the sky as brightness, the sun as what falls on a board that faces it.
 // air: haze inside, haze outside, how fast it thins upwards, halo round a lamp. air2: what a gust carries, wind, -, how low it creeps.
 // kind: water on the panes, frost, fog, dust in the air. ground: wet, snow, dust. fall: what comes down.
+// Where something falls there is no sun: it comes back when the last flake is down (mix). Over snow it is a cooler one, for
+// much of what arrives has been in thin cloud or on the snow first.
 // mist: how thick it lies in the valley that the side windows look upon. steam: how far the panes mist over from inside.
 export const WEATHER = {
   clear: {steam: 0, mist: 0.045, pic: 'clear', sky: [.60, .84, 1.25], skyIn: [11, 8.2, 5.2], skyGain: [.42, .50, .56], sunOut: [19, 12.8, 7.0], sunIn: [17, 10.6, 5.0], haze: [1.1, .72, .40, .25], kind: [0, 0, 0, 0], ground: [0, 0, 0], viewGain: [.34, .25, .16], lamp: [6.4, 3.8, 1.8], expose: [.36, 1.35],
@@ -22,11 +24,11 @@ export const WEATHER = {
     air: [.0032, .008, .24, .6], air2: [.05, .15, 0, 1.8], glow: [.045, .034, .024], wind: [.5, -.3, .5], stock: {shadow: [.0, .003, .010], light: [1.02, 1.0, .97], colour: 1.06}, lens: [.08, .022, .008, .5], fall: {drip: 1}},
   fog: {steam: 0.72, mist: 0.08, pic: 'fog', sky: [.44, .50, .56], skyIn: [1.1, 1.25, 1.35], skyGain: [.085, .093, .10], sunOut: [.5, .45, .38], sunIn: [0, 0, 0], haze: [.34, .39, .42, .9], kind: [0, 0, 1, 0], ground: [.45, 0, 0], viewGain: [.125, .145, .155], lamp: [7.8, 4.5, 2.1], expose: [1.15, 1.7],
     air: [.0050, .017, .20, 1.2], air2: [.20, .10, 0, 1.5], glow: [.030, .031, .031], wind: [.35, -.5, .35], stock: {shadow: [.0, .006, .010], light: [1.01, 1.0, .97], colour: .96, toe: .004}, lens: [.12, .008, .008, .5], fall: {drip: 1}},
-  snow: {steam: 0.1, mist: 0.045, pic: 'snow', sky: [.42, .58, .92], skyIn: [3.6, 4.0, 5.0], skyGain: [1.5, 1.5, 1.45], sunOut: [9, 5.4, 2.6], sunIn: [10, 5.9, 2.7], haze: [.42, .46, .56, .6], kind: [0, 1, .3, 0], ground: [0, 1, 0], viewGain: [.34, .40, .50], lamp: [6.6, 3.9, 1.85], expose: [.64, 1.4],
+  snow: {steam: 0.1, mist: 0.045, pic: 'snow', sky: [.62, .73, .93], skyIn: [3.7, 4.2, 5.0], skyGain: [1.5, 1.5, 1.45], sunOut: [0, 0, 0], sunIn: [0, 0, 0], haze: [.42, .46, .56, .6], kind: [0, 1, .3, 0], ground: [0, 1, 0], viewGain: [.50, .56, .65], lamp: [7.4, 4.4, 2.1], expose: [.92, 1.4],
     air: [.0028, .010, .1, .8], air2: [.10, .18, 0, 2.2], glow: [.030, .028, .030], wind: [.7, -.45, .8], stock: {shadow: [-.004, .004, .016], light: [1.0, 1.0, 1.0], colour: 1.0}, lens: [.08, .012, .008, .45], fall: {snow: 1}},
-  bright: {steam: 0, mist: 0.045, pic: 'snow', sky: [.50, .72, 1.10], skyIn: [5.6, 6.0, 6.8], skyGain: [1.75, 1.75, 1.7], sunOut: [15, 9.9, 5.4], sunIn: [16, 10.2, 5.2], haze: [.52, .56, .66, .22], kind: [0, .8, .05, 0], ground: [0, 1, 0], viewGain: [.46, .50, .58], lamp: [6.4, 3.8, 1.85], expose: [.46, 1.35],
+  bright: {steam: 0, mist: 0.045, pic: 'snow', sky: [.54, .75, 1.10], skyIn: [6.0, 6.9, 8.3], skyGain: [1.75, 1.75, 1.7], sunOut: [13.4, 10.1, 7.0], sunIn: [14.2, 10.4, 6.9], haze: [.52, .56, .66, .22], kind: [0, .8, .05, 0], ground: [0, 1, 0], viewGain: [.62, .66, .73], lamp: [6.4, 3.8, 1.85], expose: [.46, 1.35],
     air: [.0032, .006, .2, .6], air2: [.05, .12, 0, 2.2], glow: [.045, .036, .028], wind: [.4, -.3, .4], stock: {shadow: [-.002, .003, .014], light: [1.01, 1.0, .99], colour: 1.03}, lens: [.08, .024, .008, .45], fall: {}},
-  thaw: {steam: 0.55, mist: 0.065, pic: 'rain', sky: [.52, .66, .88], skyIn: [3.3, 3.5, 3.8], skyGain: [.28, .29, .30], sunOut: [4.6, 3.2, 2.0], sunIn: [5.2, 3.4, 1.8], haze: [.42, .45, .49, .42], kind: [.15, .1, .30, 0], ground: [.8, .3, 0], viewGain: [.27, .28, .29], lamp: [7.2, 4.3, 2.05], expose: [.82, 1.42],
+  thaw: {steam: 0.55, mist: 0.065, pic: 'rain', sky: [.52, .66, .88], skyIn: [3.3, 3.5, 3.8], skyGain: [.28, .29, .30], sunOut: [4.4, 3.3, 2.4], sunIn: [4.9, 3.5, 2.3], haze: [.42, .45, .49, .42], kind: [.15, .1, .30, 0], ground: [.8, .3, 0], viewGain: [.38, .39, .40], lamp: [7.2, 4.3, 2.05], expose: [.82, 1.42],
     air: [.0030, .009, .2, .7], air2: [.08, .14, 0, 1.7], glow: [.036, .031, .027], wind: [.6, -.35, .6], stock: {shadow: [-.002, .004, .012], light: [1.0, 1.0, .99], colour: 1.0}, lens: [.08, .015, .008, .5], fall: {drip: 1}},
 };
 for (const [n, w] of Object.entries(WEATHER)) w.name = n;
@@ -65,7 +67,7 @@ const HOURS = [
   [.935, [0, 0, 0], [.09, .11, .16], [.17, .22, .36], 1.4, 2.0, -.4, .05, 1, [.97, .99, 1.045], 1],
 ];
 export const TIME = {dawn: .02, sunrise: .085, morning: .19, noon: .33, evening: .48, sunset: .585, dusk: .665, night: .82}, LONG = 300; // seconds from one morning to the next while nobody is on the trail
-const MOON = {clear: 1, bright: 1, after: .6, dust: .4, thaw: .4, cloud: .3, snow: .3}; // how much of it gets through
+const MOON = {clear: 1, bright: 1, after: .6, dust: .4, thaw: .4, cloud: .3}; // how much of it gets through
 const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k, NAMES = Object.keys(WEATHER), POUR = .55; // seconds, twice
 
 // A bag of days: none comes twice before all have been.
@@ -80,7 +82,7 @@ export class Day {
     this.fury = this.loom = this.doom = 0; this.rage = null; this.stays = time in TIME || hold; this.hour = TIME[time] ?? (hold ? TIME.evening : .13 + Math.random() * .34); this.pace = 1 / LONG; this.goal = null; this.haste = this.rush = false; this.camp = 0; // the hour runs on from one day into the next: 1.2 is the second morning
     this.first = WEATHER[name]; this.from = this.to = name; this.k = 1; this.hold = hold; this.t = 0; this.left = 45 + Math.random() * 30; this.over = 55; this.year = (HOME[name] ?? {cloud: 1.6, after: 2.4, bright: 3.3, thaw: 0}[name] ?? 1) / 4;
     this.asked = null; this.led = false; this.grip = 0; this.long = 55; this.much = Object.fromEntries(NAMES.map(n => [n, +(n === name)])); this.half = {...this.much};
-    this.seed = Math.random() * 900; this.ground = this.first.ground.slice(); this.now = {fall: {rain: 0, snow: 0, dust: 0, drip: 0}}; this.changed = 0; this.frost = name === 'snow' ? .34 : name === 'bright' ? .80 : 0; this.steam = this.first.steam; this.mix();
+    this.tick = 0; this.seed = Math.random() * 900; this.ground = this.first.ground.slice(); this.now = {fall: {rain: 0, snow: 0, dust: 0, drip: 0}}; this.changed = 0; this.frost = name === 'snow' ? .34 : name === 'bright' ? .80 : 0; this.steam = this.first.steam; this.mix();
   }
   get season() { return Math.floor(this.year * 4) % 4; } // spring, summer, autumn, winter
   // slow noise, 0 to 1
@@ -99,7 +101,7 @@ export class Day {
     this.loom += (this.doom - this.loom) * (1 - Math.exp(-dt / (this.doom > this.loom ? 1.1 : 4))); if (!this.doom && this.loom < .004) this.loom = 0;
   }
   step(dt) {
-    this.t += dt; this.storming(dt); if (!this.stays) { // on the trail the hour goes to where the company's strength has got to, never back, and never at a jump
+    this.t += dt; this.tick = dt; this.storming(dt); if (!this.stays) { // on the trail the hour goes to where the company's strength has got to, never back, and never at a jump
       const way = this.goal === null ? 0 : this.goal - this.hour, h = this.hour % 1, turns = h < .12 || h > .93 || (h > .54 && h < .75), want = this.goal === null ? 1 / LONG : this.rush ? Math.max(0, Math.min(1 / 10, way / 1.8)) : Math.max(0, Math.min(this.haste ? (turns ? 1 / 125 : 1 / 42) : 1 / 160, way / 9)); // a hurried night still takes its time over dusk and dawn
       this.pace += (want - this.pace) * Math.min(1, dt / (this.rush ? .7 : want < this.pace ? 1.2 : 2.5)); this.hour += this.pace * dt; if (this.haste && way < .02) this.haste = false; if (this.rush && way < .004) this.rush = false;
     }
@@ -126,20 +128,22 @@ export class Day {
     const {now, much} = this; this.on = NAMES.filter(n => much[n] > 5e-4); const falls = this.on.filter(n => WEATHER[n].fall.rain || WEATHER[n].fall.snow), dry = this.on.filter(n => !falls.includes(n)); let F = 0, D = 0; for (const n of falls) F += much[n]; for (const n of dry) D += much[n]; F = F / (F + D);
     for (const f of ['sky', 'skyIn', 'haze', 'lamp', 'air', 'air2', 'glow', 'wind', 'lens', 'kind']) now[f] = this.means(f);
     // the sun is gone before the first drop falls, and the last one has fallen before it is back
-    const gone = smooth(F / .72), wet = smooth((F - .28) / .72); for (const f of ['sunOut', 'sunIn']) { const a = this.means(f, dry), b = this.means(f, falls); now[f] = a.map((v, i) => mix(v, b[i], D ? gone : 1)); }
+    { const to = Math.min(1, F / .5), most = this.tick / 6; this.shut = this.shut === undefined ? to : this.shut + Math.max(-most, Math.min(most, to - this.shut)); this.tick = 0; } // clouds take their time to close, however much of a hurry the company is in
+    const gone = smooth(this.shut / .7), wet = Math.min(smooth((F - .35) / .65), smooth((this.shut - .7) / .3)); for (const f of ['sunOut', 'sunIn']) { const a = this.means(f, dry), b = this.means(f, falls); now[f] = a.map((v, i) => mix(v, b[i], D ? gone : 1)); }
     // light is felt in stops, so it is mixed in stops
     now.expose = [0, 1].map(i => { let s = 0, all = 0; for (const n of this.on) { all += much[n]; s += much[n] * Math.log(WEATHER[n].expose[i]); } return Math.exp(s / all); });
     // how hard it comes down: it swells, slackens and now and then almost stops
     const t = this.t, s = this.slow(t / 34, this.seed) * .65 + this.slow(t / 13, this.seed + 50) * .35, swell = .16 + .84 * smooth((s - .16) / .62), hard = mix(swell, .72 + .28 * swell, Math.max(this.mean('heavy') / Math.max(F, .01), .6 * this.grip)), gust = this.slow(t / 5, this.seed + 99) * this.slow(t / 17, this.seed + 7); now.much = hard; now.gust = gust;
     const f = now.fall = {}; for (const k of ['rain', 'snow', 'dust', 'drip']) { let x = 0; for (const n of this.on) x += much[n] * (WEATHER[n].fall[k] || 0); f[k] = k === 'drip' ? x : (k === 'dust' ? x : F ? x / F * wet : 0) * hard; }
     now.kind[0] = now.kind[0] * (.35 + .65 * hard); now.kind[3] *= .55 + .45 * hard; // what falls takes light away, by as much as this sky has to do with it: never all at once when the last flake is down
-    const thick = Math.max(f.snow, f.rain * .6), sunny = mix(1, 1.45 - .75 * f.snow, wet); now.haze[3] *= mix(1, .78 + .34 * thick, wet);
+    const thick = Math.max(f.snow, f.rain * .6); now.haze[3] *= mix(1, .78 + .34 * thick, wet);
     // passing clouds take some of the sun
-    const veil = (.80 + .20 * smooth(this.slow(t / 21, this.seed + 31) * 1.6)) * sunny; for (const f of ['sunOut', 'sunIn']) now[f] = now[f].map(v => v * veil); now.wind = now.wind.map(v => v * (.75 + .6 * gust)); now.ground = this.ground; now.storm = ((much.storm || 0) + (much.rain || 0) * (1 - this.grip)) * wet * hard; // the game's rain is only rain; it has storms for the rest
+    const veil = (.80 + .20 * smooth(this.slow(t / 21, this.seed + 31) * 1.6)); for (const f of ['sunOut', 'sunIn']) now[f] = now[f].map(v => v * veil); now.wind = now.wind.map(v => v * (.75 + .6 * gust)); now.ground = this.ground; now.storm = ((much.storm || 0) + (much.rain || 0) * (1 - this.grip)) * wet * hard; // the game's rain is only rain; it has storms for the rest
     now.frost = this.frost; now.steam = this.steam;
     // the end of every day has a colour of its own, and mist of its own in the valley
     const h = this.seed + t / 190, i = Math.floor(h), e = smooth(h - i), n = DUSK.length, sun = Math.min(1, now.sunOut[0] / 9) * (1 - now.kind[3]), low = this.slow(t / 80, this.seed + 17), v = this.mean('viewGain', 0) + this.mean('viewGain', 1); now.dusk = DUSK[i % n].map((x, j) => mix(x, DUSK[(i + 1) % n][j], e) * (.06 + .94 * sun) * (.30 + .60 * low) * v * .62);
-    let hills = 0, moon = 0, all = 0; for (const n of this.on) { all += much[n]; hills += much[n] * (HILLS[WEATHER[n].pic] || 0); moon += much[n] * (MOON[n] || 0); } this.moon = moon / all;
+    let hills = 0, moon = 0, all = 0; for (const n of this.on) { all += much[n]; hills += much[n] * (HILLS[WEATHER[n].pic] || 0); moon += much[n] * (MOON[n] || 0); } this.moon = moon / Math.max(1e-6, all - F * all) * (1 - gone);
+    this.closed = 1 - Math.min(1, now.sunIn[0] / 5 + now.kind[3]); // how closed the sky is, whatever the hour: what the windows look upon has to know
     now.mist = [this.mean('mist'), (.50 + .45 * this.slow(t / 65, this.seed + 63)) * (.9 + .45 * now.kind[2]), (.20 + .80 * sun) * (.45 + .55 * low), hills / all]; // how thick, how high, how coloured the evening is, and whether hills must be added
     // of the pictures and the film stocks two can be shown at a time
     const pics = {}; for (const n of this.on) pics[WEATHER[n].pic] = (pics[WEATHER[n].pic] || 0) + much[n]; this.pics = this.two(pics); this.stocks = this.two(much); this.gains = this.pics.slice(0, 2).map(p => { const of = this.on.filter(n => WEATHER[n].pic === p); return [this.means('skyGain', of), this.means('viewGain', of)]; });
@@ -150,7 +154,7 @@ export class Day {
   brood(m) {
     const n = this.now, t = this.t, up = this.slow(t / 2.6, this.seed + 71), dim = (v, k, c = [1, 1, 1]) => v.map((x, i) => x * (1 - k * m) * mix(1, c[i], m)), sick = this.white ? [.96, 1, 1.05] : [.86, 1.05, .84]; n.gust = mix(n.gust, .25 + .75 * up, m * .8); const w = (.55 + .75 * up) * m; n.wind = [mix(n.wind[0], 2.7, w), mix(n.wind[1], -1.4, w), Math.max(n.wind[2], mix(n.wind[2], 2.2, w))];
     n.sunOut = dim(n.sunOut, .94); n.sunIn = dim(n.sunIn, .95); n.sky = dim(n.sky, .46, sick); n.skyIn = dim(n.skyIn, .55, sick); n.view = dim(n.view, .52, sick); n.over = dim(n.over, .45, sick); n.dusk = dim(n.dusk, .7); n.lamp = n.lamp.map(v => v * (1 - (.16 + .16 * this.slow(t * 1.1, this.seed + 23)) * m)); /* the flames duck when something leans on the house */ n.haze = [...dim(n.haze.slice(0, 3), .45, sick), mix(n.haze[3], .55, .5 * m)]; n.expose = n.expose.map(v => v * (1 - .10 * m)); n.kind = n.kind.slice();
-    if (this.white) n.fall.snow = Math.max(n.fall.snow, .35 * m * up); else { const wet = Math.min(1, n.fall.rain * 3); n.fall.dust = Math.max(n.fall.dust, .55 * m * m * (1 - .8 * wet) * (.4 + .6 * up)); n.kind[3] = Math.max(n.kind[3], .38 * m * m * (1 - wet)); n.storm = Math.max(n.storm, m > .5 ? m * .75 : 0); }
+    if (this.white) n.fall.snow = Math.max(n.fall.snow, .35 * m * m * up); else { const wet = Math.min(1, n.fall.rain * 3); n.fall.dust = Math.max(n.fall.dust, .55 * m * m * (1 - .8 * wet) * (.4 + .6 * up)); n.kind[3] = Math.max(n.kind[3], .38 * m * m * (1 - wet)); n.storm = Math.max(n.storm, m > .5 ? m * .75 : 0); }
   }
   // and what a tornado makes of both: the air is full of dirt or snow, the rain comes sideways, and it thunders
   gale(f) {
@@ -167,7 +171,9 @@ export class Day {
     now.sky = to(times(now.sky, sky), [.040, .062, .125].map(v => v * some * (1 + .5 * white)), dark); now.skyIn = to(times(now.skyIn, sky).map(v => v * full), [.34, .56, 1.05].map(v => v * some * (1 + .4 * white)), dark);
     now.haze = [...to(times(now.haze.slice(0, 3), sky), [.020, .031, .058].map(v => v * (some + now.kind[2])), dark), now.haze[3]]; now.glow = to(times(now.glow, sky), [.012, .013, .018], dark);
     now.lamp = to(now.lamp.map(v => v * lamp), [6.9, 3.9, 1.7], dark); now.expose = now.expose.map((v, c) => Math.exp(mix(Math.log(v) + at(5 + c) * Math.LN2 * (1 - .55 * dark), Math.log([2.15, .95][c]), dark)));
-    const early = h < .3 ? 1 - smooth((h - .19) / .11) : h > .93 ? smooth((h - .93) / .07) : 0; now.dusk = now.dusk.map((v, c) => mix(v, v * [1, .92, 1.15][c], early) * at(7)); now.mist[1] *= 1 + .35 * early; now.night = night; now.early = early; now.stars = night * moon; now.view = at(3); now.over = sky; now.tint = at(9); now.camp = this.camp;
+    const early = h < .3 ? 1 - smooth((h - .19) / .11) : h > .93 ? smooth((h - .93) / .07) : 0; now.dusk = now.dusk.map((v, c) => mix(v, v * [1, .92, 1.15][c], early) * at(7)); now.mist[1] *= 1 + .35 * early; now.night = night; now.early = early; now.stars = night * moon; now.over = sky;
+    // Out of the window there is no sunset at noon, and under a closed sky no colour to speak of
+    const late = Math.min(1, at(7)), day = (1 - Math.min(1, late / .9)) * (1 - dark), L = Math.max(...now.dusk), v = at(3), V = (v[0] + v[1] + v[2]) / 3; now.late = late; now.grey = this.closed * (1 - dark) * (.80 - .50 * late); now.dusk = now.dusk.map((x, c) => mix(x, L * [.95, .98, 1][c], day)); now.view = v.map((x, c) => mix(x, V * 1.3 * [.96, 1, 1.05][c], now.grey)); now.tint = at(9); now.camp = this.camp;
   }
   noticed() { this.seen = null; this.mix(); this.changed = 0; }
 }

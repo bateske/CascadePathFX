@@ -35,7 +35,7 @@ Press **Enter** or push the doors with a click or a tap. The game is already run
 
 ## The weather and the hour
 
-Outside there are ten kinds of sky: clear, cloudy, dusty, rain, storm, the hour after rain, fog, snow, bright frost and thaw. Before you set out they come by chance and turn into one another every few minutes, and a day from dawn to dawn lasts five. The storm only comes from the trail.
+Outside there are ten kinds of sky: clear, cloudy, dusty, rain, storm, the hour after rain, fog, snow, bright frost and thaw. Before you set out they come by chance and turn into one another every few minutes, and a day from dawn to dawn lasts five. The storm only comes from the trail. While rain or snow falls there is no sun. It breaks through when the last flake is down, cooler over snow than over grass, and the window behind the bar shows the same sky that lights the room.
 
 Once you are on the road, the sky over the saloon is the sky over your wagon.
 
