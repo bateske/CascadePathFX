@@ -23,8 +23,8 @@ for title,index in [('Cascade Path FX',0),('Westbound',1),('The crossing',2),('N
     png='cart.png' if not index else 'scene%d.png'%index
     Image.fromarray(film[min(marks.get(path.stem,36),len(film)-1)]).convert('1').save(b/png)
     if index:screens.append(dict(title=title,filename=png))
-info=dict(schemaVersion=4,title="Cascade Path FX",version="1.1.0",author="bateske",
-          description="Five travelers, one wagon, 1848. Lead the party to Oregon City. A starts, B opens the guide. Left for films, Right for music. On the trail, A speeds up, B camps and Left or Right changes the camera. Uses three quarters of the FX chip. Back up your cart and saves before installation.",
+info=dict(schemaVersion=4,title="Cascade Path FX",version="1.2.0",author="bateske",
+          description="Five travelers, one wagon, 1848. Lead the party to Oregon City. A starts, B opens the guide. Left for films, Right for music. On the trail, wait and watch or hold A to hurry, B camps and Left or Right changes the camera. Uses four fifths of the FX chip. Back up your cart and saves before installation.",
           date="2026-12-29",genre="Adventure",contributors=[],
           sourceUrl="https://github.com/bateske/CascadePathFX",screenshots=screens)
 def package(path,targets):

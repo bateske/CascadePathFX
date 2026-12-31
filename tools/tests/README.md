@@ -30,12 +30,12 @@ The first pass follows the road by reading mode and journal fields from emulated
 
 | Case | Checks |
 |---|---|
-| Both camp tests | Field guide, songbook, cinema, name edit, camera, map and history, a story, a hunt and a 21 lb trout. Save manually, reset, load and compare every journal byte. |
+| Both camp tests | Opening film, the first miles, field guide, songbook, cinema, name edit, camera, map and history, a story, a hunt and a 21 lb trout. Save manually, reset, load and compare every journal byte. |
 | Both interrupted saves | Leave only the first 48 bytes of the third simulated record programmed. Restore the second record, save again and verify the partial page was skipped. |
 | FX journey | Take the short route and the Barlow Road, finish at 1,871 miles with all five travelers and record a score. |
 | Mini journey | Detour to Fort Bridger and Fort Walla Walla, take the rapids and reach the dock at 2,007 miles with all five travelers. |
 
-Check `build/tests/{FX,Mini}/{camp,journey}/` for native 128×64 PGM screenshots, the save sectors in `journal.bin`, button timings in `replay.txt` and a stack and sound log in `stats.txt`. The driver reports faults from the emulated CPU and measures stack headroom against the end of static SRAM. Minimum headroom applies to the paths exercised. Rebuild both files in a HEX/ELF pair together whenever you change the program. The test controller knows the game’s journal layout and mode IDs.
+Check `build/tests/{FX,Mini}/{camp,journey}/` for native 128×64 PGM screenshots, the save sectors in `journal.bin`, button timings in `replay.txt` and a stack and sound log in `stats.txt`. The driver reports faults from the emulated CPU and measures stack headroom against the end of static SRAM. Minimum headroom applies to the paths exercised. The journeys hold A on the road, press A at every caption and watch each river for its full 7.7 seconds. Rebuild both files in a HEX/ELF pair together whenever you change the program. The test controller knows the game’s journal layout and mode IDs.
 
 ## Record a clip
 

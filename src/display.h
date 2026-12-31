@@ -19,8 +19,9 @@ static void glyph(uint8_t at,uint8_t ch){
     const uint8_t *letter=alphabet+3*(ch-32);
     for(uint8_t i=3;i--;)*p++^=pgm_read_byte(letter++);
 }
-static void print(uint8_t at,const char* s){
+static uint8_t print(uint8_t at,const char* s){
     while(*s)glyph(at++,*s++);
+    return at;
 }
 static uint16_t text(uint8_t at,uint16_t p){
     uint8_t row=at;
@@ -135,14 +136,45 @@ static void stamp(uint8_t id,uint8_t frame,int16_t x,int16_t y){
     stop();
 }
 
+// Words over the road, on a card held up under the wagon. It covers the ground only.
+static void placard(uint8_t page){
+    uint8_t *p=screen+page*128-127;
+    for(uint8_t i=126;i--;++p)*p=(*p&31)|(!i||i==125?224:32);
+    for(p+=2;p<screen+896;p+=2)for(uint8_t i=126;i--;++p)
+        *p=!i||i==125?255:p>=screen+768?128:0;
+}
+static void caption(){
+    if(word==LEAVING){
+        placard(5);
+        text(AT(1,5),T("FROM"));leaf(AT(6,5),PLACES,latest());
+        uint8_t at=AT(2,6)+(j.leg>99);
+        num(at,j.leg);text(at+2,T("MILES TO"));leaf(at+11,PLACES,j.target);
+    }else if(word==ARRIVED){
+        placard(5);
+        text(AT(1,5),T("YOU ARE NOW AT"));leaf(AT(1,6),PLACES,j.target);
+        text(AT(18,5),T(" LOOK AROUND?"));text(AT(19,6),j.target==FINISH?T("       A YES"):T("A YES B CAMP"));
+    }else if(word==TROUBLE){
+        placard(6);
+        uint8_t at=AT(2,6);
+        if(note==ILL)leaf(print(at,j.names[victim])+1,AILS,cause);
+        else{leaf(at,NEWS,note);if(note==BROKEN)leaf(at+13,ITEMS,part);}
+    }
+}
 static void road(){
     bool scouting=mode==SCOUT;
     uint8_t site=scouting?row:j.target,sky=scouting?forecast:j.sky;
     bool wild=sky>=2&&sky<=4;
-    // Rain and snow hide the country. The road has pictures of its own for them.
-    if(mode==DRIVE&&wild){still(LOOP_WEATHER+(sky==4)*2+!chasing);return;}
-    if(mode==DRIVE&&chasing)still(LOOP_CHASE+site);
-    else still(LOOP_SIDE+site*2+(mode!=SIGN));
+    if(mode==DRIVE){
+        togo=ahead();spirits=grade();
+        // Out of sight of the landmark they cross open prairie, high plains, desert or woods.
+        // Rain and snow hide the country and have pictures of their own there. A landmark
+        // stands through any weather, with the rain in front of it.
+        if(!nigh)site=peek(D(18,18,18,18,18,18,19,19,7,7,20,20,20,20,14,14,14,14)+site);
+        loop(wild&&!nigh?LOOP_WEATHER+(sky==4)*2+!chasing:
+            site>17?LOOP_OPEN+(site-18)*2+chasing:
+            chasing?LOOP_CHASE+site:LOOP_SIDE+site*2+1,gait);
+        wild=wild&&nigh;
+    }else still(LOOP_SIDE+site*2+(mode!=SIGN));
     if(wild){
         // Rain is a slanted stroke, snow a flake that drifts.
         for(uint8_t i=0;i<24;i++){
@@ -152,6 +184,7 @@ static void road(){
             if(sky!=4)pixel(x-1,y+2,true);
         }
     }
+    if(mode==DRIVE)caption();
 }
 // Ground runs back from the camera, so a step away is half a step up the panel.
 static uint8_t facing(){return peek(D(3,2,1,4,0,0,5,6,7)+(ay+1)*3+ax+1);}
@@ -237,7 +270,7 @@ PAGE(CAMP,"1,0 CAMP","7,0 {PLACES:j.target}","30,0 {j.miles}","~0","1,1 {*CAMPS 
 PAGE(PARTY,"1,0 PARTY    HP    A TREAT   RX","30,0 {j.stock[MEDS]}","~0","1,6 OX    LB      SHOT      $",
     "5,6 {j.stock[OX]}","13,6 {j.stock[FOOD]}","23,6 {j.stock[SHOTS]}","30,6 {j.dollars}",
     "1,7 COAT     WHEEL   AXLE   POLE","8,7 {j.stock[COATS]}","16,7 {j.stock[WHEEL]}","23,7 {j.stock[AXLE]}","30,7 {j.stock[TONGUE]}")
-PAGE(DRIVE,"1,0 {PLACES:j.target}","27,0 {j.left}","29,0 MI","2,7 {j.day}","4,7 {MONTHS:j.month}","9,7 {WEATHER:j.sky}","20,7 {j.stock[FOOD]}","21,7 LB","25,7 B CAMP")
+PAGE(DRIVE,"1,0 {PLACES:j.target}","27,0 {togo}","29,0 MI","1,7 {j.day}","3,7 {MONTHS:j.month}","7,7 {WEATHER:j.sky}","13,7 {HEALTH:spirits}","21,7 {j.stock[FOOD]}","22,7 LB","26,7 B CAMP")
 PAGE(SIGN,"1,0 {PLACES:j.target}","22,0 ARRIVED","~0","1,7 A GO  B CAMP UP STORY DN NOTES")
 PAGE(SCOUT,"1,0 {PLACES:row}","23,0 {WEATHER:forecast}","1,7 < > LOOKOUT    A SKY    B MAP")
 PAGE(HUNT,"1,0 {HUNT|NIGHT WATCH:raiding}","20,0 {j.stock[SHOTS]}","22,0 SHOTS","~0","3,7 {meat}","5,7 {LB|/ 3 RIDERS:raiding}","16,7 A FIRE   B END")
@@ -310,8 +343,9 @@ static void draw(){
         fishing();num(AT(28,0),(570-timer)/31);
         text(AT(1,7),lineLB?T("STRAIN"):T("< > MOVE   A REEL    B RETURN"));break;
     case FERRY:
-        loop(LOOP_FIELD+4+cause,timer);
-        text(AT(1,7),cause&&timer>40?T("TAKING ON WATER!"):T("HOLD TIGHT..."));break;
+        // Each way over looks like itself: the ferry, the ford or the caulked wagon.
+        loop(LOOP_FIELD+4+(row+1)%3*2+cause,timer);
+        text(AT(1,7),cause&&timer>JOLT?T("TAKING ON WATER!"):row==2?T("THE FERRY PUTS OUT"):row?T("FLOATING ACROSS"):T("FORDING THE RIVER"));break;
     case RAFT:
         rapids();
         text(AT(2,7),timer>=375?T("     DOCK ON THE RIGHT >>>"):T("< > STEER   AVOID THE ROCKS"));break;
@@ -352,6 +386,7 @@ static void draw(){
             uint8_t at=AT(2,3)+i*32;
             if(i==2&&site==SNAKE){text(at,T("GUIDE    COATS"));num(at+7,guideFee());}
             else leaf(at,FERRYOPT,i);
+            if(i==2&&(site==GREEN||site==KANSAS)){num(at+12,queue());text(at+14,queue()>1?T("DAYS"):T("DAY"));}
             if(i==2&&site==BLUE_FORD)text(at+19,T("CLOSED"));
             else if(i<3){num(at+22,hazard(i));text(at+23,T("%"));}
         }

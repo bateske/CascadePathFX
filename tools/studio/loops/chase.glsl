@@ -22,6 +22,10 @@
 //@ loop chase-15 frames=384 fps=31.25 size=128,48 arg=15 sharp=.9 hold=.05 key=.8,.6
 //@ loop chase-16 frames=384 fps=31.25 size=128,48 arg=16 sharp=.9 hold=.05 key=.8,.6
 //@ loop chase-17 frames=384 fps=31.25 size=128,48 arg=17 sharp=.9 hold=.05 key=-.8,.6
+// The long miles in between, before the landmark has come over the horizon.
+//@ loop chase-prairie frames=384 fps=31.25 size=128,48 arg=204 sharp=.9 hold=.05 key=.8,.6
+//@ loop chase-plains frames=384 fps=31.25 size=128,48 arg=206 sharp=.9 hold=.05 key=.8,.6
+//@ loop chase-desert frames=384 fps=31.25 size=128,48 arg=211 sharp=.9 hold=.05 key=.8,.6
 #include "core.glsl"
 float UQ;                       // the loop on twos, for all that rocks and flutters. Wheels, feet and ground run on ones
 float LT;                       // two turns in a loop, so sin(LT*n/2) always closes
@@ -30,7 +34,8 @@ float LT;                       // two turns in a loop, so sin(LT*n/2) always cl
 #include "sky.glsl"
 const float P=32.;
 float TRAV,SWAY,HEAVE;
-#define AR ARG
+#define AR (ARG%100)
+#define OPEN (ARG>=200)          // a road with no landmark on it yet
 
 // Noise that closes after n cells in x.
 float pn(vec2 p,float n){
@@ -712,7 +717,8 @@ void chimney(vec2 g){                                    // the spire stands in 
     vec2 c=from(114.,21.8);
     INK=step(length(c-vec2(0.,9.6)),13.4);
     float w=c.y<9.?2.+11.5*pow(sat(1.-c.y/9.),1.9):2.-.05*(c.y-9.)+.4*step(.5,fract(c.y*.23));
-    if(c.y<20.-.45*c.x&&abs(c.x+.35*sin(c.y*.8))<w)INK=0.;
+    if(!OPEN&&c.y<20.-.45*c.x&&abs(c.x+.35*sin(c.y*.8))<w)INK=0.;
+    if(OPEN&&min(abs(c.y-12.-.05*c.x)-1.4*sat(1.-abs(c.x+3.)/11.),abs(c.y-17.)-1.2*sat(1.-abs(c.x-4.)/8.))<0.)INK=0.;       // two bars of cloud on the sun instead
     vec2 p=hand(g,3.);
     crest(hillAt(p.x,vec2[8](vec2(-6,19.),vec2(20,15.),vec2(48,9.),vec2(70,9.6),vec2(86,11.6),vec2(96,13.4),vec2(102,19.4),vec2(108,22.4))),1.);
 }
@@ -734,6 +740,10 @@ void laramie(vec2 g){                                    // Laramie Peak behind 
 }
 void whale(vec2 g){                                      // Independence Rock, asleep under the stars
     starry(.02,.010);
+    if(OPEN){                                              // a young moon going down in front of us
+        vec2 c=from(113.,15.);if(length(c)<6.6&&length(c-vec2(3.4,1.6))>6.)INK=1.,SPECK=0.;
+        return;
+    }
     vec2 p=hand(g,2.);
     float y=hillAt(p.x,vec2[8](vec2(96,22.5),vec2(100,16.),vec2(105,10.8),vec2(111,7.6),vec2(117,6.6),vec2(123,8.),vec2(128,12.),vec2(134,21.)));
     if(p.y<y||g.x<97.||g.y>21.4)return;
@@ -783,6 +793,13 @@ void hall(vec2 g){                                       // whitewash, and the l
     vec2 c=from(116.,21.6),p=hand(g,2.),q=vec2(p.x-83.-1.2*sin(LT),9.4-p.y);
     float s=min(min(length(q-vec2(-9.,.6))-3.2,length(q-vec2(-3.,2.4))-4.6),min(length(q-vec2(4.5,1.6))-4.,length(q-vec2(11.,.2))-2.6));
     if(q.y>0.&&s<0.||abs(q.x-1.)<18.*sat(1.-abs(q.y)/1.3))INK=1.;
+    if(OPEN){                                              // two buttes a long way off
+        float b=max(9.-.62*abs(c.x+5.)+.5*sin(c.x*1.1),6.-.55*abs(c.x-8.));
+        if(c.y<b&&c.y>=.4)INK=c.x+5.<.18*(9.-c.y)||c.x>5.&&c.x<8.+.2*(6.-c.y)?0.:1.;
+        if(c.y<b&&c.y>b-1.2&&c.y>=.4)INK=1.;
+        if(c.y<.4)INK=0.;
+        return;
+    }
     vec2 v=vec2(0);
     if(bx(c,-13.,16.,-1.,7.))v=vec2(1.,1.);
     if(bx(c,-15.,-7.,-1.,10.6))v=vec2(1.,1.);

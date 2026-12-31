@@ -31,6 +31,6 @@ def social():
 if __name__=='__main__':
     gif('banner',banner(),4)
     gif('trail',montage([('road',0,384)]),4)
-    gif('play',montage([('plains',20,118),('hunt',0,64),('raid',0,66),('snow',0,96),('fish',30,125),('fire',0,88),('cross',0,46),('raft',36,142)]),4)
+    gif('play',montage([('plains',20,118),('hunt',0,64),('raid',0,66),('snow',0,96),('fish',30,125),('fire',0,88),('ford',20,120),('raft',36,142)]),4)
     sheet(['choice','letter','stamps','store','stock','history'],docs/'journal.png',3,3)
     social()

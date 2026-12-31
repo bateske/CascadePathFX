@@ -16,6 +16,7 @@
 //@ loop side-16-rest frames=128 size=128,48 arg=116 fps=31.25 sharp=.8 hold=.05 key=-.4,1
 //@ loop side-17-roll frames=512 size=128,48 arg=17 fps=31.25 sharp=.8 hold=.05 key=-.4,1
 //@ loop side-17-rest frames=128 size=128,48 arg=117 fps=31.25 sharp=.8 hold=.05 key=-.4,1
+//@ loop side-desert frames=512 size=128,48 arg=211 fps=31.25 sharp=.8 hold=.05 key=-.4,1
 // SIDE B. The road from the side, landmarks 9 to 17. ARG is the landmark, plus
 // 100 when the wagon has stopped there.
 //
@@ -466,12 +467,13 @@ void hall(){
     float b=hz+1.3;
     for(int i=0;i<3;i++){float f=float(i),c=wrapx(P.x-go(128.)-(i==0?8.:i==1?34.:62.),128.);b=max(b,hz+(i==1?11.:i==0?6.5:8.5)-abs(c+1.5*sin(c*.3))*(.50+.10*f)+.5*sin(c*1.1));}
     float k=smoothstep(66.,30.,abs(g+2.)),mount=hz+15.2*k+(.7*sin(g*.13+2.)+.4*sin(g*.31))*k;
+    if(ARG>=200)mount=0.;                                     // no fort yet, and no hill behind it
     if(P.y<max(b,mount))INK=0.;
     // the ground between us and them stays in the sun, so that team and people are whole
     if(P.y<hz)INK=1.;
     vec2 q=vec2(g,P.y-hz-1.4);
-    if(ensign(q-vec2(-5.,8.),11.3,10.,4.6))INK=1.-INK;
-    int w=adobe(q,7.);if(w>0)INK=w==1&&air()>0.?1.:0.;
+    if(ARG<200&&ensign(q-vec2(-5.,8.),11.3,10.,4.6))INK=1.-INK;
+    int w=ARG<200?adobe(q,7.):0;if(w>0)INK=w==1&&air()>0.?1.:0.;
     // the shadow of one cloud comes along the road at our feet
     float sc=wrapx(P.x-go(256.)-(ROLL?20.:96.)-P.y*.9-3.*beat(1.)*(ROLL?0.:1.),256.);
     if(abs(sc+1.5*sin(P.x*.11)*(ROLL?0.:1.))<46.-1.1*pow(max(P.y+8.,0.),1.6)&&P.y<-2.4)INK=0.;
@@ -812,7 +814,7 @@ void oregon(){
     if(ROLL){near_(post(vec2(NX(84.,512.),P.y+8.),21.,.07));near_(tuft(vec2(NX(94.,512.),P.y+9.),13.,3.,.1));near_(tuft(vec2(NX(330.,512.),P.y+9.),15.,6.,.1));}
 }
 void shoot(vec2 uv){
-    SITE=ARG%100;ROLL=ARG<100;SECS=ROLL?16.384:4.096;FXLOOP=SECS;
+    SITE=ARG%100;ROLL=ARG<100||ARG>=200;SECS=ROLL?16.384:4.096;FXLOOP=SECS;
     X=ROLL?U*LAP:0.;P=vec2(uv.x/PIX+64.,uv.y/PIX+16.);
     HIGH=1.;bsCoat=0.;bsPx=PEOPLE_PX=1./PXM;
     SWAY=ROLL?.55*beat(5.)+.35*beat(11.):.2*beat(1.);

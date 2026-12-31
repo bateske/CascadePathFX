@@ -109,7 +109,7 @@ def spool(name,raw,size,standalone):
     data.extend(blob)
     return at,starts
 LOOPS=[]
-LENGTH={'chase camera':384,'incidents':192,'title':240,'book':128,'letters':18,'charts':18,'posters':16,'fire':192}
+LENGTH={'chase camera':384,'crossings':240,'incidents':192,'title':240,'book':128,'letters':18,'charts':18,'posters':16,'fire':192}
 def loop(name,frames,page=1,length=None):
     """A loop that may be entered at any frame, preceded by its frame index."""
     n,h,w=frames.shape
@@ -156,7 +156,7 @@ def main():
     films=sorted((art/'films').glob('*.png'))
     assert len(films)==16,'expected sixteen films'
     label('FILMS');data.extend(bytes(16*6))
-    count=36+18+12+6+6+4
+    count=36+18+12+10+6+4+6
     label('LOOPS');data.extend(bytes(count*8))
     label('SPRITES');data.extend(bytes(len(SPRITES)*8))
     label('MUSIC');data.extend(bytes(8*(len(music.TRACKS)+len(sounds.BANK)+len(FILMS))))
@@ -186,13 +186,15 @@ def main():
         at,_=spool('films',pages(f),1024,False)
         struct.pack_into('<IH',data,macros['FILMS']+6*i,at,len(f))
         posters.append(f[min(len(f)-1,marks.get(path.stem,36))])
-    names=[f'LOOP_{x}' for x in ('SIDE','CHASE','INCIDENT','FIELD','TITLE','BOOK','LETTER','CHART','POSTER','FIRE','WEATHER')]
-    for name,at in zip(names,(0,36,54,66,72,73,74,75,76,77,78)):label(name,at)
+    names=[f'LOOP_{x}' for x in ('SIDE','CHASE','INCIDENT','FIELD','TITLE','BOOK','LETTER','CHART','POSTER','FIRE','WEATHER','OPEN')]
+    for name,at in zip(names,(0,36,54,66,76,77,78,79,80,81,82,86)):label(name,at)
     for i in range(18):
         for kind,n in (('rest',128),('roll',512)):loop('side view',strip(art/f'loops/side-{i:02d}-{kind}.png',48),1,n)
     for i in range(18):loop('chase camera',strip(art/f'loops/chase-{i:02d}.png',48))
     for i in range(12):loop('incidents',framed(strip(art/f'loops/incident-{i:02d}.png',32)),2)
-    for name,n in dict(hunt=256,raid=256,lake=256,river=128,ferry=74,swamped=74).items():loop('fields',strip(art/f'loops/field-{name}.png',48),1,n)
+    for name,n in dict(hunt=256,raid=256,lake=256,river=128).items():loop('fields',strip(art/f'loops/field-{name}.png',48),1,n)
+    # Three ways over a river, and how each goes wrong.
+    for name in ('ferry','swamped','ford','ford-lost','float','float-lost'):loop('crossings',strip(art/f'loops/field-{name}.png',48))
     loop('title',strip(films[0],64),0)
     loop('book',strip(art/'loops/book.png',40),0)
     loop('letters',framed(np.concatenate([strip(art/f'loops/letters-{x}.png',32) for x in ('east','west')])),0)
@@ -201,6 +203,9 @@ def main():
     loop('fire',strip(art/'loops/fire.png',40))
     for name in ('storm','snow'):
         for view,n in (('chase',384),('side',512)):loop('weather',strip(art/f'loops/{view}-{name}.png',48),1,n)
+    # The country between landmarks.
+    for name in ('prairie','plains','desert'):
+        for view,n in (('side',512),('chase',384)):loop('open road',strip(art/f'loops/{view}-{name}.png',48),1,n)
     assert len(LOOPS)==count
     data[macros['LOOPS']:macros['LOOPS']+8*count]=b''.join(LOOPS)
     before=len(data)

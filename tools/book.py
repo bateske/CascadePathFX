@@ -25,7 +25,7 @@ history=[
 ]
 guides=[
 "1848 / OUTFIT\nName five travelers. Pick a job\nand month with Left or Right.\nBanker $1600 / carpenter $800\nFarmer $400. Score x1, x2, x3.\nA accepts the supply list.",
-"ON THE ROAD\nHold A to hurry. B camps.\nLeft / right changes camera.\nHold Down for a scenic ride.\nUp opens your trail map.\nAt a sign Up opens a story.",
+"ON THE ROAD\nHold A to step out. B camps.\nLeft / right changes camera.\nHold Down for a scenic ride.\nUp opens your trail map.\nAt a sign Up opens a story.",
 "CAMP / SAVE\nMove up or down. Change meals\nor pace with Left and Right.\nTreat an illness in Party.\nSave at camp or automatically\nat departures and landmarks.",
 "HUNT / FISH\nWalk to aim. Tap A to shoot or\nhold it for a clear shot.\nFish with Left and Right. Let\nthe hook sink. Pulse A to reel.\nEase off before the line snaps.",
 "RIVERS / EXTRAS\nCheck risk. Wait out high flow.\nRaft left or right. Dock right.\nOn title Up shows best scores.\nLeft films / Right songbook.\nDown toggles the speaker."
@@ -44,6 +44,9 @@ tables={
 'GRAVES':words('One more hill|Send flour|I see the sea|No more rivers'),
 'EVENTS':words('Fallen ill|Breakdown|Night riders|Ox wandered off|Wagon fire|Wild berries|Pass blocked|Trail grave|Twister|Bad water|Whiteout|Empty pantry|Hunted game|Traded|Crossed safely|Wagon swamped|A burial|Ran the Columbia|Caught trout'),
 'OPTIONS':incidents,
+'HEALTH':words('Dire|Poor|Fair|Good'),
+'AILS':words('is well|has dysentery|has cholera|has measles|has typhoid|has a broken arm|has a snake bite|has a fever'),
+'NEWS':words('Someone is ill|Broken wagon|Riders come in the night.|An ox has wandered off.|There is fire in the wagon!|You find wild berries.|The trail is blocked.|A grave beside the trail.|A twister is coming!|The water here is bad.|A blizzard closes in.|A family asks for food.'),
 'LEAVES':[fill(s,width=30) for s in history],
 'GUIDES':guides,
 'CAMPS':words('Continue|Party / stock|Hunt|Rest|Pace|Meals|Trade|Trail map|Camp talk|Fish|Logbook|Save|Sound|Save & quit'),

@@ -41,24 +41,25 @@ static void reset(){
     memset(storage+saveBase,255,8192);film=255;held=0;title();step();
 }
 static void departure(int job){
-    tap(A_BUTTON);assert(mode==BOOK);
+    tap(A_BUTTON);assert(mode==BOOK&&film==1);tap(B_BUTTON);assert(film==255);
     if(job){
         tap(UP_BUTTON);tap(UP_BUTTON);
         for(int i=0;i<job;i++)tap(RIGHT_BUTTON);
         assert(j.job==job);next(7);
     }
     tap(A_BUTTON);assert(mode==SHOP);
-    tap(A_BUTTON);assert(mode==DRIVE);tap(B_BUTTON);
+    tap(A_BUTTON);assert(mode==DRIVE&&film==255&&word==LEAVING);   // out of the store and straight onto the road
 }
 static void fullTrip(int job,bool longWay,bool byWater,bool starve){
     reset();seed=1+job;
     departure(job);
     bool bought=false;
-    for(int i=0;i<55000&&mode!=ENDING;i++){
+    for(int i=0;i<90000&&mode!=ENDING;i++){
         if(film!=255){tap(B_BUTTON);continue;}
         switch(mode){
         case DRIVE:
-            if(j.stock[FOOD]<120&&!starve)tap(B_BUTTON);
+            if(word==ARRIVED)tap(A_BUTTON);
+            else if(j.stock[FOOD]<120&&!starve&&word!=TROUBLE)tap(B_BUTTON);
             else step(A_BUTTON);
             break;
         case CAMP:
@@ -140,13 +141,13 @@ static void trouble(int n,int yes,int no){
 }
 static void soundCheck(){
     reset();hears(SFX_PAGE,B_BUTTON);hears(SFX_PAGE,RIGHT_BUTTON);hears(SFX_BACK,B_BUTTON);
-    hears(SFX_PAGE,A_BUTTON);next(0);hears(SFX_CHOOSE,A_BUTTON);hears(SFX_LETTER,UP_BUTTON);hears(SFX_PAGE,A_BUTTON);
+    hears(SFX_FILM+1,A_BUTTON);tap(B_BUTTON);next(0);hears(SFX_CHOOSE,A_BUTTON);hears(SFX_LETTER,UP_BUTTON);hears(SFX_PAGE,A_BUTTON);
     hears(SFX_TICK,UP_BUTTON);tap(A_BUTTON);assert(mode==SHOP);
     hears(SFX_TICK,UP_BUTTON);next(FOOD);hears(SFX_COIN,RIGHT_BUTTON);hears(SFX_COIN,LEFT_BUTTON);{int purse=j.dollars;j.dollars=0;hears(SFX_DENY,RIGHT_BUTTON);j.dollars=purse;}
-    next(NITEM);hears(SFX_FILM+1,A_BUTTON);hears(SFX_TICK,A_BUTTON);tap(B_BUTTON);hears(SFX_WHIP,B_BUTTON);
+    next(NITEM);tap(A_BUTTON);assert(word==LEAVING);for(int i=0;i<20;i++)step();hears(SFX_WHIP,A_BUTTON);tap(B_BUTTON);hears(SFX_WHIP,B_BUTTON);
     hears(SFX_BACK,B_BUTTON);next(11);hears(SFX_CLASP,A_BUTTON);next(10);hears(SFX_PAGE,A_BUTTON);tap(B_BUTTON);
     next(1);tap(A_BUTTON);hears(SFX_DENY,A_BUTTON);j.sick[0]=1;hears(SFX_HEAL,A_BUTTON);tap(B_BUTTON);
-    next(3);tap(A_BUTTON);film=255;hears(SFX_DAWN,A_BUTTON);
+    next(3);tap(A_BUTTON);j.visited|=1UL<<23;hears(SFX_DAWN,A_BUTTON);
     // Rifle, reload, a hit, riders far and near.
     next(2);tap(A_BUTTON);film=255;step();
     for(auto &t:critters)t.y=300;
@@ -168,7 +169,7 @@ static void soundCheck(){
     }
     // Fords and rapids.
     for(int k=0;k<2;k++){
-        reset();departure(0);j.target=KANSAS;j.left=0;enter(CROSS);
+        reset();departure(0);j.target=KANSAS;j.left=0;j.visited|=1UL<<18;enter(CROSS);
         hears(SFX_LAUNCH,A_BUTTON);cause=k;memset(heard,0,sizeof heard);
         while(mode==FERRY)step();
         step();assert(k?heard[SFX_SWAMP]:heard[SFX_GOOD]);
@@ -185,12 +186,12 @@ static void soundCheck(){
     for(int i=1;i<60000&&met!=4095;i++){   // every trouble the road can bring, and every sky
         reset();departure(0);j.target=i&1?KANSAS:GREEN;j.left=90;j.month=i%12;j.stock[COATS]=20;seed=i;
         if(i%50==0)j.keepsake.grave=j.miles+5;
-        enter(DRIVE);cues[0].pos=cues[0].limit;cues[1].pos=cues[1].limit;travel();
-        int n=note,m=mode;memset(heard,0,sizeof heard);film=255;step();
-        if(m==INCIDENT){if(!heard[coming[n]]){fprintf(stderr,"trouble %d came without its sound\n",n);abort();}met|=1u<<n;}
+        enter(DRIVE);word=ROLLING;stretch=18;cues[0].pos=cues[0].limit;cues[1].pos=cues[1].limit;travel();
+        int n=note;memset(heard,0,sizeof heard);step();
+        if(mode==DRIVE&&word==TROUBLE){if(!heard[coming[n]]){fprintf(stderr,"trouble %d came without its sound\n",n);abort();}met|=1u<<n;}
     }
     assert(met==4095);
-    reset();departure(0);death(2,3);hears(SFX_FILM+11,-1);
+    reset();departure(0);death(2,3);hears(SFX_TOLL,-1);tap(A_BUTTON);assert(mode==DRIVE&&film==11);
     reset();departure(0);raft();film=255;timer=60;j.health[0]=j.health[1]=j.health[2]=j.health[3]=j.health[4]=9;   // a rock that takes someone
     rocks[0]={64,84,0,0,0};memset(heard,0,sizeof heard);for(int i=0;i<4;i++)step();assert(mode==RAFT&&film==255&&heard[SFX_TOLL]);
     reset();departure(0);enter(EPITAPH);hears(SFX_CHISEL,A_BUTTON);
@@ -202,11 +203,11 @@ static void footage(){
     reset();anim=0;clip("title",240);
     tap(A_BUTTON);clip("party",90);tap(A_BUTTON);clip("store",60);
     tap(A_BUTTON);clip("departure",240);film=255;
-    j.target=7;j.left=85;j.miles=920;j.stock[FOOD]=675;j.sky=0;
-    anim=0;chasing=true;clip("road",384,DOWN_BUTTON);
-    tap(LEFT_BUTTON);anim=0;
+    j.target=7;nigh=true;word=ROLLING;j.left=85;j.miles=920;j.stock[FOOD]=675;j.sky=0;
+    gait=0;chasing=true;clip("road",384,DOWN_BUTTON);
+    tap(LEFT_BUTTON);gait=0;
     j.target=4;clip("plains",320,DOWN_BUTTON);
-    j.target=14;anim=485;j.sky=4;clip("snow",120,DOWN_BUTTON);
+    j.target=14;gait=485;j.sky=4;clip("snow",120,DOWN_BUTTON);
     j.sky=0;anim=350;j.left=0;j.target=4;enter(SIGN);clip("sign",90);
     tap(UP_BUTTON);clip("choice",60);tap(A_BUTTON);clip("story",60);tap(B_BUTTON);
     tap(DOWN_BUTTON);clip("history",45);tap(B_BUTTON);
@@ -222,7 +223,8 @@ static void footage(){
     for(int i=0;i<220;i++)step(lineLB&&strain<80?A_BUTTON:0);
     fclose(recording);recording=NULL;
     j.target=1;enter(CROSS);j.depth=7;clip("cross",50);
-    enter(FERRY);cause=0;clip("ferry",70);
+    enter(FERRY,2);cause=0;clip("ferry",230);
+    enter(FERRY,0);cause=0;clip("ford",230);
     raft();film=255;timer=55;
     recording=fopen("build/raft.raw","wb");
     for(int i=0;i<300;i++)step((i/25)&1?LEFT_BUTTON:RIGHT_BUTTON);
@@ -238,13 +240,83 @@ static void footage(){
         assert(film==i);step();assert(film==255);
     }
 }
-int main(){
+// The pace of the trail, held against the footage of the original in gameplay/ and the
+// clock of its source. There a day is 2.15 to 2.4 seconds and the first leg about 13
+// seconds of rolling. Here both are twice as long, as asked for by those who played it, and nothing covers the road until the wagon has stopped.
+static void paceCheck(){
+    const double TICK=.032;
+    bool sighted=false;uint16_t first=0,mark=0;int off=0;
+    double road=0,shown=0,longest=0;int days=0,legs=0,films=0,events=0,leg=0;
+    for(int s=0;s<12;s++){
+        reset();seed=77+s*131;departure(0);
+        for(int k=0;k<8;k++)j.stock[k]=k==OX?6:cap(k)/2;
+        int rolling=0,was=j.elapsed,at=j.target,last=togo=j.left;leg=0;
+        uint8_t reelWas=255;
+        for(int i=0;i<200000&&j.target<DALLES&&mode!=EPITAPH;i++){
+            uint8_t m=mode,w=word;int left=togo;
+            if(film!=255){
+                if(reelWas!=film){films++;assert(m!=DRIVE||film==11);}   // no film breaks in on the road, only a burial has one
+                reelWas=film;shown+=TICK;step();continue;
+            }
+            reelWas=255;
+            if(m==DRIVE&&w==ROLLING){
+                road+=TICK;rolling++;step();
+                if(mode==DRIVE&&word<=LEAVING&&at==j.target){assert(togo<=left);assert(left-togo<=1);}   // the miles run down, they never jump
+                if(!nigh)assert(togo>=stretch);
+                else if(mode==DRIVE&&word!=ARRIVED&&stretch&&!sighted){sighted=true;first=gait;mark=cue()+togo*DAY/stretch;}
+                // It comes in once, for a loop is no longer than that, and they stop in front of it.
+                if(sighted)assert(uint16_t(gait-first)<384);
+                if(word==ARRIVED){if(sighted&&abs(int16_t(gait-mark))>off)off=abs(int16_t(gait-mark));sighted=false;}
+                if(word==TROUBLE)events++;
+                if(word==ARRIVED){legs++;assert(!j.left&&nigh);if(rolling*TICK>longest)longest=rolling*TICK;
+                    if(at==KANSAS){assert(rolling*TICK>20&&rolling*TICK<36);}
+                    rolling=0;}
+                days+=j.elapsed-was;was=j.elapsed;
+                continue;
+            }
+            was=j.elapsed;
+            j.stock[FOOD]=900;for(auto &h:j.health)if(h)h=100;
+            switch(m){
+            case DRIVE:tap(w==ARRIVED?A_BUTTON:0);break;
+            case CROSS:next(hazard(0)<hazard(1)?0:1);tap(A_BUTTON);break;
+            case FORK:next(0);tap(A_BUTTON);break;
+            case FERRY:step();break;
+            case INCIDENT:tap(note==THEFT?B_BUTTON:A_BUTTON);break;
+            case CAMP:tap(B_BUTTON);break;
+            default:tap(A_BUTTON);
+            }
+            was=j.elapsed;at=j.target;
+        }
+        (void)last;(void)leg;
+    }
+    printf("pace: %.2f s a day, %.1f s of road a leg (longest %.0f), trouble every %.0f s, road %.0f s against %.0f s of film a trip\n",
+        road/days,road/legs,longest,road/events,road/12,shown/12);
+    assert(road/days>4.3&&road/days<4.9);
+    printf("they stop within %d frames of the mark\n",off);assert(off<=40);
+    assert(road>2*shown);
+    // Holding A from the store or a film does not hurry the wagon, a fresh press doubles it.
+    reset();departure(0);for(int i=0;i<88;i++)step();assert(word==LEAVING&&!hour&&togo==102);   // it is said while they stand
+    step();assert(word==ROLLING);uint8_t h=hour;for(int i=0;i<10;i++)step();assert(hour==h+10);
+    h=hour;for(int i=0;i<10;i++)step(A_BUTTON);assert(hour==h+20);
+    enter(DRIVE);brisk=false;held=A_BUTTON;h=hour;for(int i=0;i<10;i++)step(A_BUTTON);assert(hour==h+10);
+    // Camp half way through a day and the half day is still there afterwards.
+    tap(0);h=hour;tap(B_BUTTON);assert(mode==CAMP);tap(B_BUTTON);assert(mode==DRIVE&&hour>=h&&hour<h+4);
+}
+int main(int argc,char **argv){
     FILE *f=fopen("build/CascadePathFX-data.bin","rb");assert(f);
     size_t read=fread(storage,1,sizeof storage,f);fclose(f);assert(read==DATA_BYTES);
-    setbuf(stdout,NULL);footage();checkPages();soundCheck();
-    fullTrip(0,false,false,false);
-    fullTrip(1,true,true,false);
-    fullTrip(2,false,true,false);
-    fullTrip(0,false,false,true);
+    setbuf(stdout,NULL);
+    // One part by name, so that they can run side by side, or all of them.
+    auto part=[&](const char *name){return argc<2||!strcmp(argv[1],name);};
+    if(part("footage"))footage();
+    if(part("pages"))checkPages();
+    if(part("sound"))soundCheck();
+    if(part("pace"))paceCheck();
+    if(part("trips")){
+        fullTrip(0,false,false,false);
+        fullTrip(1,true,true,false);
+        fullTrip(2,false,true,false);
+        fullTrip(0,false,false,true);
+    }
     return 0;
 }

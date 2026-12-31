@@ -67,7 +67,122 @@ GitHub Pages serves [the saloon](https://bateske.github.io/CascadePathFX/) from 
 python -m http.server 8000 --bind 127.0.0.1 --directory docs
 ```
 
-The room, the doors and the cabinet are models too, lit by lamps and cut into flat tones in the shader. They live in [tools/arcade](tools/arcade) and print to `docs/arcade`:
+### The lifelike saloon
+
+[docs/arcade/saloon](docs/arcade/saloon) draws the building with three.js. [What there is in it and how it works](docs/SALOON.md) has a page of its own. [tools/saloon](tools/saloon) makes everything it loads: 708,000 triangles of boards, brass and snow, 148 bottles and glasses, scanned materials from Poly Haven, and light that was path traced on a graphics card. Fire, smoke, wind, mist, rain, frost and breath on the panes, the paper of the wanted poster and how it burns, sounds and the piano are worked out while the page runs. The only recordings are a voice from across the street and the five listeners (see `voices.py` below).
+
+```sh
+npm install --prefix build/saloon three@0.188 three-mesh-bvh meshoptimizer opentype.js esbuild
+python tools/saloon/fetch.py
+python tools/saloon/texture.py
+node tools/saloon/vendor.mjs
+node tools/saloon/build.mjs
+node tools/saloon/bake.mjs
+node tools/saloon/glove.mjs
+python tools/saloon/songs.py
+python tools/saloon/notebook.py
+python tools/saloon/pen.py
+python tools/saloon/cards.py all
+```
+
+`fetch.py` downloads about 300 MB of scans to `build/scans`. `texture.py` needs OpenCV and Pillow. `build.mjs` models the saloon and lays out its light map, so every change to it needs a new bake. The bake takes about five minutes on an RTX 4080; `bake.mjs 24 2048` gives a draft in half a minute. It works in short strips and rests a tenth of the time, so that the computer stays usable; `bake.mjs 384 2048 0.5` leaves half of the card to others. If the card is too busy and drops the work, the old light stays. `bake.mjs 384 2048 corners` lights only what carries its light in its corners, such as the gold, in a minute or two. The face on the wanted poster is [art/portrait.png](tools/saloon/art/portrait.png). Every clumsy stroke of it is written down in [portrait.py](tools/saloon/portrait.py). [boy.py](tools/saloon/boy.py) runs in Blender and thins the model of the real Arduboy FX-C to 32,000 triangles, clear cover, aluminium back, brass threads and screws included, and [board.py](tools/saloon/board.py) draws the copper of its circuit board. [yeehaw.mjs](tools/saloon/yeehaw.mjs) puts the voice behind the listener and out into the street. It uses the browser's measured head responses. [songs.py](tools/saloon/songs.py) takes the notes of the twenty songs from the game's music for the piano. [notebook.py](tools/saloon/notebook.py) writes and draws the pages of the help book with the handwriting fonts of Windows. Its numbers are copied from the game's rules, so check them after a change to `src/CascadePathFX.cpp`. [nugget.mjs](tools/saloon/nugget.mjs) shapes the cabinet a second time as one lump of gold, and [carve.py](tools/saloon/carve.py) scratches the keys into its board with a simulated knife.
+
+[cards.py](tools/saloon/cards.py) makes the ten postcards. `shoot` models a place in the round from [cards.glsl](tools/saloon/cards.glsl) with the studio's figures and houses, `cut` engraves it ([burin.py](tools/saloon/burin.py): lines that follow the form and swell with its shadow), colours it by hand and prints it, and `bind` writes the pictures for the page. `cards.py shoot 17 --wide 960` is a sketch in three seconds, a finished plate takes half a minute. It needs OpenCV, Pillow, SciPy and Numba. [pen.py](tools/saloon/pen.py) holds every letter of the handwriting as the strokes of a quill.
+
+[voices.py](tools/saloon/voices.py) gives the five listeners real voices. It fetches ten free recordings, cuts the chosen takes out of them, brings every one of them to the same volume (-20 LUFS) and writes `voices.mp3` and `voices.json`. To add your own, name them by what they are for (`grunt`, `shout`, `end`, `clap` or `cheer`, with `-1` to `-5` for a certain chair) and run `python tools/saloon/voices.py folder`; with `--only` they replace the others. Kinds without a recording are synthesised.
+
+| File | What it does |
+|---|---|
+| `../road.js` | The loading screen: the company walks through a frame of 168 game pixels, loses a wheel in the middle and puts it back. The whole story takes fifteen seconds at an easy pace, and the pace follows the load, so that both end together if they can. When everything is there first, the page goes on at once. The page is drawn beneath the black before it lifts, until forty frames in a row have come in time. It runs in a worker, so that it walks evenly while everything is made ready behind it |
+| `larder.js` | Every file of the saloon comes from here. The first are sent for by `index.html` itself, the rest as soon as the scene's list is read, and each is asked for up to three times. Nothing is left for later: the notebook's pages and the postcards come behind the loading screen as well |
+| `../speaker.js` | The emulator's sound in a queue of a twentieth of a second, played beside the page, so that a slow frame cannot tear it |
+| `stage.js` | Loads the scene, mixes the light maps for the weather, draws shadow maps and reflection probes, and the land outside, unrolled like a panorama from 4K scans so that even the widest screen shows it sharp |
+| `glsl.js`, `pieces.js` | Materials with their scratches and worn edges, window glass, bottles, flames and the picture tube |
+| `film.js` | The game on the round glass with a thin black line between its pixels and a faint glow around the lit ones, ambient occlusion, reflections gathered over many frames, the two street windows, which are drawn last because one looks through their drops and ice into the finished room, light shafts, upscaling, depth of field, bloom and the final grade |
+| `oracle.js` | The game's own rules for a day on the trail, written down a second time: from the number in its memory that all luck is rolled from it knows the skies and troubles of the coming days, or how likely they are |
+| `trail.js` | Brings the weather of the journey into the saloon a little ahead of the game and blends it without any other limit, lets the wind get up before a tornado, and keeps the hour: how spent the company is by the days since its last camp, its health, its pace and its sick |
+| `days.js` | The ten skies and how they blend, what turns up before anybody sets out, how hard it rains or snows from minute to minute, and what each hour from dawn to night makes of them |
+| `weather.js` | The wind and what it carries, lightning |
+| `fire.js` | Burning gas in the lanterns, small three-dimensional fluids on the graphics card: one for every flame on the higher steps, shared ones on the lower |
+| `glass.js`, `frost.js` | Drops on the panes that hit, gather and run down, a two-dimensional fluid of particles; frost and breath, which begin at the foot of every pane, where the glass is coldest, and reach furthest on the lowest ones |
+| `mist.js` | Mist that rolls over the land beyond the side window, a shallow fluid with a height, and the colours of the evening |
+| `touch.js` | How a carried candle finds its way around things, and everything else a hand can move: bottles and their drink, one by one or all along the shelf, each knocked its own way, mug, glasses, piano, stool, candle, poster, and what a very wide screen shows at both ends of the room |
+| `paper.js` | The wanted poster as a sheet of paper: 588 points that bend, flutter and keep clear of the cabinet |
+| `burn.js` | What a candle does to that sheet: the line that eats its way through, flames and smoke in a gas of 98,000 cells, pieces that tear off and fall, flakes, sparks and soot |
+| `notebook.js` | The help: a pioneer's notebook of ten leaves that bend, hide and twine. All of them go by when somebody turns to a chapter, and what is written on them is read out by `notebook/notebook.json`. The last five pages are not in its contents |
+| `songs.js`, `encore.js` | The piano on the computer's keyboard, and who listens to it: which note is due, chains, stars, and what follows from them. Stars are kept in the browser under `saloon-songs`, trips by the emulator in IndexedDB, and the browser is asked not to clear either |
+| `tips.js`, `crowd.js` | Coins that are thrown, bounce, roll and lie down: two in three are meant for the top of the piano, others for its foot or for the player who is not there, and some are just bad throws; also sparks on the keys, and the voices and hands of five people behind the listener, synthesised wherever `voices.json` has no recording |
+| `sheets.js`, `engraver.js` | The sheet of music for a finished song: engraved from its notes, carried in by the wind, stamped, and laid on the pile on the piano, which spreads out to be thumbed through. The closed pile is one body that grows with every song, and only its uppermost sheet is a sheet of its own |
+| `pack.js` | How the sheets of the pile get on with one another: 99 places on each have weight, stiffness and air against them, and no sheet may pass through its neighbours. One that is drawn pushes the rest aside, slips out and flies on as `paper.js`. At rest nothing is computed |
+| `leaf.js` | How a leaf goes over: not along a curve, but as a sheet of rag paper taken by its edge. Thirteen by seven places on each have weight, stiffness and air against them; the corner under the finger leads, the rest is dragged along, the next leaf clings to it for a moment. Dragged with the mouse, its edge stays under the pointer |
+| `ribbon.js` | The notebook's ribbon as cloth: 68 rows of three points that keep their distance, rub on the paper and hang from a knot in the twine. It can be taken hold of. It meets the real outline of every leaf and both covers, also between its rows, so it goes over an edge and not through it. Where leaves lie upon it only its end is loose. Left alone it is still after a second and a half |
+| `jubilee.js`, `trip.js` | Oregon. The page notices in the game's journal that a company has come through, and then the sun comes out, the house applauds, the piano sits in, a beer is served and the mail arrives. The listeners stay in a good mood and shout now and then. The journal only knows how things stand, so `trip.js` writes the journey along as it happens, for the postcard, and keeps it in the browser under `saloon-trip` |
+| `applause.js`, `duet.js` | The house on its feet: every pair of hands has its own pace, force and stamina, a few slow ones for a single survivor, whistles and a boot or two for all five. There are never more than the five people who sit there, each with a dry pair of hands of their own (`palms` in `sound.js`): the room on the recording made a crowd of them. And what the saloon's piano finds to play beside the machine: a second voice worked out from the song's own notes, bar by bar |
+| `brew.js` | Beer in a glass, 44 by 44 columns of it: the level leans and sloshes with every move of the hand and never loses a drop, the head damps it, spreads slowly and sinks, and foam clings to the wall where the beer has been and runs down |
+| `mug.js` | How that is seen: every ray is followed through the glass, the beer and out again, with what the amber swallows on the way, threads of bubbles, a head built from layers of packed ones, frost, drops that run together, and dust, grime and fingerprints or cut crystal. At rest it costs a fifth of a millisecond at 1080p. Its shader is the largest of the page and is begun first. Colour and movement leave it as one packed pixel, because Direct3D builds a shader with several outputs a second time at its first use, and this one takes seconds |
+| `beer.js` | How it is served, held to the light, drunk from and put back. It stands on the bar, or on top of the cabinet where the window is taller than wide |
+| `slide.js` | The mug on its way down the bar: weight, spin and friction of two mugs on their rings, in steps of 1/480 s. A throw is found by trying many, one that stops where it should and brushes the pewter mug on the way |
+| `pour.js` | The refill: a stream from above the picture that thins and breaks up as it falls, what splashes out, and the wet place on the bar, which grows with every mug, mirrors what stands behind it and carries a little foam for half a minute |
+| `stupor.js` | What the beer does. The view sways, doubles and blurs with every mug (the last pass in `film.js`), after five the player falls over, the machine plays a cradle song in the dark, and they get up in the street. By then the emulator has been switched off and on, and everything but the postcards and the piano's sheets is as it was at first (`home()` in `touch.js`) |
+| `cards.js` | The mail: a stiff card that tumbles in at the door, is read, turned over and kept. The pile leans on the piano beside the music and spreads out in the hand. Kept in the browser under `saloon-cards`, the last sixty |
+| `postcard.js` | What stands on the back: the days, the rivers, who was lost and what is left, told by one of the survivors from the journey that `trip.js` wrote down, and set in our own round hand |
+| `glove.js` | The leather glove that is the pointer, and what its fingers do over each thing |
+| `dust.js` | Dust on a twentieth of the game's screen, and the hand that wipes it |
+| `puff.js` | The breath of dust where something without a trick of its own is knocked on, no bigger than a finger, and what a storm shakes out of the ceiling: thin veils folded by six octaves of eddies, marched through and lit by the lamps and the sun, hardly to be seen. What a finger stirs stays where it lay, rises by less than it is wide and is drawn over everything near it. Metal clinks instead, and the foot rail gives a low, dull note |
+| `sound.js`, `strings.js` | Weather, thunder, small noises and the piano |
+| `room.js` | Where the game is heard: a small paper cone, the wooden box round it, and the room with its walls where they really are, worked out for each ear when the page may first make a noise. `../player.js` lets the console's sound through it |
+| `props.js` | What the notebook, the sheets and the coins share: the light of the room and how they get into the picture |
+| `main.js` | The camera and how far it may be turned with the right mouse button, what the eye is focused on (whatever was handled last; any touch of the machine brings it back there), the doors, the controls and the quality steps |
+
+Whatever is added to the room has to be used once behind the loading screen, or it will stop somebody's game at its first use: `warm()` in `main.js` shows everything that is hidden for one frame, and a shader with a list of `sources` is compiled with the others.
+
+The page starts at a step that suits the graphics card, measures every frame and moves down or up from there. The step is remembered in the browser. These words in the address help with tests:
+
+| Address | Effect |
+|---|---|
+| `?weather=clear` | Chooses the first weather: `clear`, `cloud`, `dust`, `rain`, `storm`, `after`, `fog`, `snow`, `bright` or `thaw` |
+| `&hold` | Keeps that weather and a golden evening, whatever happens on the trail |
+| `&time=night` | Keeps an hour: `dawn`, `sunrise`, `morning`, `noon`, `evening`, `sunset`, `dusk` or `night` |
+| `&noroad` | Leaves out the loading screen |
+| `?gleam` | Keeps the sunbeam on the screen that otherwise passes now and then |
+| `?quality=0` | Holds the detail, from 0 to 5 |
+| `?blend=1.6` | Over how many days of the trail a sky comes and goes. 1 is as sudden as the game itself |
+| `?try=tornado` | Lets a tornado or a `blizzard` come by, without a game |
+| `?try=oregon` | A company comes through without a game, once somebody stands at the cabinet. `&left=3` says how many of the five, `&purse=20` how many dollars they have left |
+| `?at=inside` | Starts in front of the cabinet |
+| `?walk=.5` | Holds the walk through the doors |
+| `?flat` | Opens the painted saloon |
+| `?dry` | The game's sound straight out of the console, without the box and the room, to compare |
+
+[shoot.mjs](tools/saloon/shoot.mjs) takes pictures of the page and [pace.mjs](tools/saloon/pace.mjs) times its frames in an installed Chrome:
+
+```sh
+node tools/saloon/shoot.mjs rain.jpg "weather=rain&at=inside" --marks
+node tools/saloon/pace.mjs "weather=snow" --size 2560x1440
+node tools/saloon/card.mjs card.png
+node tools/saloon/card.mjs social.png "weather=after&time=sunset&hold&quality=5" 1280x640
+```
+
+`card.mjs` takes the two pictures that stand for the project elsewhere, at twice their size. `docs/arcade/card.jpg` (1200×630) is what a link to the page shows. `docs/social.jpg` (1280×640) is for the repository and has to be uploaded by hand on GitHub under Settings, Social preview.
+
+The page finds the weather by reading the game's journal out of the emulator's memory (`journal()` in [player.js](docs/arcade/player.js)). It knows the journal by its layout, so after a change to `struct Journal` run the test that sets out on a trip and compares. It also checks that the page can tell which song the machine is playing:
+
+```sh
+node tools/saloon/journal.mjs
+node tools/saloon/fate.mjs
+```
+
+The second one plays four trips and compares every day with what `oracle.js` said about it beforehand. Run it after any change to the rules for weather, incidents, supplies or health: they are written down again in that file.
+
+The loading screen is made of the game's own figures. They are drawn by [road.glsl](tools/saloon/road.glsl) with the studio's scenes under [tools/studio](tools/studio) and printed into `docs/arcade/road.js`:
+
+```sh
+python tools/saloon/road.py
+```
+
+### The painted saloon
+
+Browsers without WebGL 2 or a graphics card see painted pictures. The room, the doors and the cabinet are models too, lit by lamps and cut into flat tones in the shader. They live in [tools/arcade](tools/arcade) and print to `docs/arcade`:
 
 ```sh
 python tools/arcade/type/cut.py
@@ -88,22 +203,30 @@ To publish a new version of the game, copy the tested `build/CascadePathFX.ardub
 
 ## Memory and timing
 
-| Resource | v1.1.0 |
+| Resource | v1.2.0 |
 |---|---:|
-| Flash program, each target | 23,442 of 28,672 bytes |
-| Static SRAM including 1,024-byte screen and 256-byte audio buffer | 1,819 of 2,560 bytes |
-| Available before stack use | 741 bytes |
-| Minimum remaining stack margin observed in Ardens | 608 bytes |
+| Flash program, each target | 25,120 of 28,672 bytes |
+| Static SRAM including 1,024-byte screen and 256-byte audio buffer | 1,828 of 2,560 bytes |
+| Available before stack use | 732 bytes |
+| Minimum remaining stack margin observed in Ardens | 600 bytes |
 | Rolling and stationary landscape frames | 11,520 frames / 3,509,983 bytes |
 | Wagon from behind | 6,912 frames / 1,849,119 bytes |
+| Open road between landmarks | 2,688 frames / 729,689 bytes |
+| River crossings | 1,440 frames / 437,442 bytes |
 | Storm and snow on the road | 1,792 frames / 629,572 bytes |
 | Full-screen films | 5,807 frames / 906,692 bytes |
 | Animated roadside decisions | 2,304 frames / 363,474 bytes |
 | Camp illustrations | 18 plates / 5,344 bytes |
 | 20 loops and 44 sound effects | 3,069,690 bytes |
 | Soundtracks of the 16 films | 1,498,206 bytes |
-| Entire data bank, including text, maps, fields, masks, tables and padding | 12,390,144 bytes |
+| Entire data bank, including text, maps, fields, masks, tables and padding | 13,519,360 bytes |
 | Save space | 8,192 bytes |
+
+### The clock of the trail
+
+A day on the road is 144 ticks of 32 ms, or 4.6 seconds, twice as long as in the original game. The numbers are at the top of [CascadePathFX.cpp](src/CascadePathFX.cpp): `DAY` for a day, `CROSSING` for a river and `JOLT` for the moment a wagon takes on water. The wagon rolls through open country until its landmark is within a day and a half or 32 miles. The road loops are too short for a longer approach: the landmark would go by once before it arrives. Then the landmark comes in from the left and stops beside the team as the miles reach zero. Departures, troubles and arrivals are first said over the standing wagon. Holding A doubles the speed and needs a fresh press, so skipping a film never hurries the trail.
+
+### The hardware clock
 
 At 16 MHz, Timer 3 interrupts at 8,000 Hz and Timer 4 drives PWM. The interrupt reads only the circular PCM buffer. The main loop refills a 128-byte half every 16 ms and runs the game on alternate refills. The screen is a single page-major 128×64 bitmap. Films, road views, roadside scenes and fields all play at one picture per game tick, 31.25 per second. The road uses 768 bytes of the screen with a HUD above and below. Animated actors use separate opacity masks.
 
@@ -122,7 +245,7 @@ python tools/review.py
 python tools/gallery.py
 ```
 
-The host build uses the same renderer and game logic with an in-memory flash device. It checks both answers to every journal entry, 85 consecutive writes, a damaged save, three careers, both endings at The Dalles and a lost party. Its staged captures let the gallery show places and incidents without relying on a random trip. The native host uses wider integers and may produce a different sequence of events from AVR.
+With Zig’s compiler add `-UNDEBUG`, for at `-O2` it leaves every check out. The host build uses the same renderer and game logic with an in-memory flash device. It checks both answers to every journal entry, 85 consecutive writes, a damaged save, three careers, both endings at The Dalles and a lost party. It also times the trail: 2.1 to 2.5 seconds a day, miles that never jump, no film over the open road and more than twice as much road as film. `voyage footage`, `pages`, `sound`, `pace` and `trips` run one part each, so they can run side by side. Its staged captures let the gallery show places and incidents without relying on a random trip. The native host uses wider integers and may produce a different sequence of events from AVR.
 
 Follow [the Ardens instructions](tools/tests/README.md) to verify the actual AVR programs. After running the two full routes with the default test output folder and building the packages, run:
 

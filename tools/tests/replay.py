@@ -145,10 +145,13 @@ def camp(trip):
     capture('songbook')
     tap('B L R A 400')
     capture('cinema')
-    tap('B B A D A U B U A D R U A 350 A')
+    # The second A skips the opening film. The store leads straight on to the road.
+    tap('B B A A D A U B U A D R U A 350')
+    capture('leaving')
+    tap('4500')
     capture('travel')
     tap('L')
-    capture('side-view')
+    capture('chase-view')
     tap('U U R A')
     capture('scout')
     tap('B D')
@@ -163,7 +166,8 @@ def camp(trip):
     capture('haul')
     trip.inspect()
     assert word(trip.j, 30) > 0, 'missed the first hunt'
-    tap('A U U U U U A A 600')
+    # The hunt ends on the road again. B makes camp.
+    tap('A B U U U U U A A 600')
     capture('fish')
     # Wait for the middle fish and reel twice with a break for line tension. The second pull
     # is two ticks longer than it has to be, so it works at any phase of the clock.
@@ -173,7 +177,7 @@ def camp(trip):
     capture('catch')
     trip.inspect()
     assert trip.state['catchLB'][0] == 21, 'missed the trout'
-    tap('A U U U A 380')
+    tap('A B U U U A 380')
     capture('saved')
     trip.inspect()
     assert trip.mode == 4 and trip.j[32:35] == b'BDA'
@@ -210,11 +214,11 @@ def journey(trip, long_way):
     tap = trip.keys
     capture = trip.capture
     # Outfit a banker's wagon, buy additional oxen, food, remedies and parts.
-    tap('1024 A A D R R D R:3500 140 D D D R R R R R D R R D R R D R R D 150')
+    tap('1024 A A A D R R D R:3500 140 D D D R R R R R D R R D R R D R R D 150')
     capture('supplies')
-    tap('A 315 A 170')
+    tap('A 315')
     seen = set()
-    for _ in range(300):
+    for _ in range(600):
         trip.inspect()
         mode, site, movie = trip.mode, trip.site, trip.movie
         if movie != 255:
@@ -223,6 +227,13 @@ def journey(trip, long_way):
                 capture(f'film-{movie}')
                 seen.add(movie)
             tap('A')
+        elif mode == 10 and trip.state['word'][0]:  # a caption over the standing wagon
+            said = ('leaving', 'trouble', 'arrived')[trip.state['word'][0]-1]
+            if said not in seen:
+                tap('480')
+                capture(said)
+                seen.add(said)
+            tap('A:1200 120' if said == 'leaving' else '416 A')
         elif mode == 10:  # drive
             if site in (3, 7, 12, 14, 16, 17) and 100+site not in seen:
                 capture(f'road-{site}')
@@ -235,9 +246,9 @@ def journey(trip, long_way):
             capture(f'crossing-{site}')
             tap('D A' if site == 2 else 'D D A')
         elif mode == 14:
-            tap('665')
+            tap('3850')
             capture(f'river-{site}')
-            tap('1780')
+            tap('3950')
         elif mode == 15:
             capture('incident')
             tap('A')
@@ -279,7 +290,7 @@ def journey(trip, long_way):
         else:
             capture('unexpected')
             raise RuntimeError(f'unexpected mode {mode} at landmark {site}')
-    raise RuntimeError('did not finish within 300 decisions')
+    raise RuntimeError('did not finish within 600 decisions')
 
 
 def main():

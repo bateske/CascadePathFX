@@ -402,6 +402,64 @@ dt { font: 400 1.05em/1.3 var(--wood); }
 #back:active { translate: 2px 2px; box-shadow: inset 2px 2px 0 var(--ink), 1px 1px 0 #120a0680; }
 dialog :is(button, a):focus-visible { outline-color: #2a160b; box-shadow: none; }
 
+/* ---- where there is a real notebook, the dialog is only the hands that hold it */
+.leaf { display: none; }
+dialog.bound {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  outline: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+dialog.bound[open] { display: block; padding: 0; background: none; }
+dialog.bound::backdrop { background: none; }
+body:has(dialog.bound[open]) header { visibility: hidden; }
+dialog.bound .bill { display: none; }
+dialog.bound :is(h2, .leaf) { position: absolute; display: block; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+/* Whatever is held up close has one way back, and it is always written in the same corner. */
+:is(dialog.bound #back, #home) {
+  position: fixed;
+  z-index: 5;
+  top: max(1.6vh, env(safe-area-inset-top));
+  right: max(1.6vw, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: .42em;
+  min-height: 44px;
+  margin: 0;
+  padding: .2em .5em .25em;
+  font: 400 clamp(23px, 3.5vmin, 42px)/1 var(--wood);
+  color: var(--cream);
+  background: none;
+  border: 0;
+  box-shadow: none;
+  text-shadow: 0 1px 2px #000, 0 2px 9px #000, 0 0 22px #000c;
+  white-space: nowrap;
+}
+:is(dialog.bound #back, #home)::before {
+  content: "";
+  width: 1.05em;
+  height: .82em;
+  background: currentColor;
+  clip-path: polygon(0 50%, 46% 0, 46% 30%, 100% 30%, 100% 70%, 46% 70%, 46% 100%);
+  transition: translate .16s;
+}
+:is(dialog.bound #back, #home):is(:hover, :focus-visible) { color: var(--lamp); }
+:is(dialog.bound #back, #home):is(:hover, :focus-visible)::before { translate: -.16em 0; }
+:is(dialog.bound #back, #home):active { translate: none; opacity: .8; box-shadow: none; }
+:is(dialog.bound #back, #home):focus-visible { outline-color: var(--cream); }
+#home { visibility: hidden; opacity: 0; transition: opacity .25s, visibility .25s; }
+.closeup #home { visibility: visible; opacity: 1; }
+.closeup nav { visibility: hidden; }
+/* what lies under a sheet of paper cannot be pressed through it */
+.reading .deck { pointer-events: none !important; }
+.reading .deck > * { pointer-events: none !important; }
+
 /* ---- windows that are taller than wide */
 @media (max-aspect-ratio: 9999/10000) {
   :root {
@@ -563,6 +621,7 @@ dialog :is(button, a):focus-visible { outline-color: #2a160b; box-shadow: none; 
   .bill :is(p, dl) { break-inside: avoid; margin-top: 0; margin-bottom: .6em; }
   h2 { font-size: 26px; }
   #back { margin-top: 8px; font-size: 20px; }
+  :is(dialog.bound #back, #home) { margin: 0; font-size: 19px; }
 }
 @media (max-height: 380px) {
   dialog { font-size: 14px; line-height: 1.22; }
@@ -572,3 +631,64 @@ dialog :is(button, a):focus-visible { outline-color: #2a160b; box-shadow: none; 
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .playing :is(.outside, .hanging) { visibility: hidden; }
 }
+
+/* ==== the real saloon. Everything seen is drawn on one canvas (saloon/main.js); what can be touched
+   lies over it without a picture of its own, exactly where the thing itself is seen. */
+#film { display: none; }
+#glove { position: fixed; inset: 0 auto auto 0; width: 0; height: 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; z-index: 60; }
+#glove canvas { position: absolute; left: 0; top: 0; max-width: none; visibility: hidden; pointer-events: none; will-change: transform; }
+.gloved, .gloved *, .looking, .looking * { cursor: none !important; }
+.deep #film { display: block; position: fixed; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity 1.1s; }
+.deep.shown #film { opacity: 1; }
+.deep body { background: #000; }
+/* The company on the road, until everything is there (road.js). Whole pixels, nothing between them. */
+#road { position: fixed; left: 0; top: 0; z-index: 2147483000; background: #000; image-rendering: pixelated; cursor: default; touch-action: manipulation; }
+#road.near { opacity: .999; } /* so that the browser draws what lies beneath */
+#road.lifts { opacity: 0; transition: opacity 2.2s cubic-bezier(.45, 0, .4, 1); pointer-events: none; }
+.road, .road body { background: #000; }
+.road :is(header, footer, #splash) { visibility: hidden; }
+.deep :is(.stage, .shade, .legs, .tags, .cabinet, .rope, h1 img) { display: none; }
+.deep :is(.hanging, #machine, .deck, .screen, #machine .deck > *, #start) { animation: none !important; transform: none !important; translate: none; background: none; }
+.deep .hanging { position: static; display: block; width: auto; isolation: auto; }
+.deep h1, .deep .under { position: static; width: auto; margin: 0; }
+.deep h1 { height: 0; overflow: hidden; }
+.deep .screen::after, .deep #start::before { display: none; }
+
+/* somebody lies on the floor: nothing to press, nothing to read */
+.deep :is(header, footer, .brand) { transition: opacity .8s; }
+.deep.down :is(header, footer, .brand, #home) { opacity: 0 !important; pointer-events: none !important; }
+.deep.down #start { pointer-events: none; }
+#glove { transition: opacity .6s; }
+.deep.down #glove { opacity: 0; }
+
+/* the doors are the button: two brass plates say so */
+.deep #start { position: absolute; left: var(--px, 42%); top: var(--py, 36%); width: var(--pw, 16%); height: var(--ph, 40%); aspect-ratio: auto; border-radius: 2px; }
+.deep #start:focus-visible { outline-color: #ffcf6bcc; box-shadow: none; }
+.deep #start span { background: none; color: transparent; font-size: 1px; }
+/* until it is all here, one quiet line under the picture */
+.deep body:not(.ready) #start, .deep:not(.shown) #start { left: 50%; top: auto; bottom: max(9vh, 64px); width: min(320px, 70vw); height: 40px; translate: -50% 0; }
+.deep body:not(.ready) #start span, .deep:not(.shown) #start span { color: #f6e7c1cc; font-size: clamp(15px, 2vmin, 20px); text-shadow: 0 1px 6px #000, 0 0 2px #000; }
+.deep body:not(.ready, .failed) #start::after, .deep:not(.shown) body:not(.failed) #start::after { content: ""; position: absolute; left: 12%; right: 12%; bottom: 0; height: 2px; background: linear-gradient(90deg, #e0aa3e calc((var(--built, 0)*.5)*100% + var(--loaded, 0%)*.5), #f6e7c122 0); }
+.deep .failed #start { bottom: 8vh; background: #8c2413; border: 2px solid var(--ink); }
+.deep .failed #start span { color: var(--cream); }
+.deep #credit:not(:empty) { position: absolute; left: 50%; bottom: calc(8vh + 60px); translate: -50% 0; }
+
+/* the machine's parts, for hands */
+.deep #machine { inset: 0; width: auto; height: auto; aspect-ratio: auto; opacity: 1; pointer-events: none; }
+.deep.there .playing #machine { pointer-events: auto; }
+.deep .screen { left: var(--px, 30%); top: var(--py, 20%); width: var(--pw, 40%); height: var(--ph, 30%); opacity: 0; pointer-events: none; }
+.deep .deck > :not(.tags) { --free: 0; left: var(--px, -99px); top: var(--py, -99px); width: var(--pw, 40px); height: var(--ph, 40px); aspect-ratio: auto; border-radius: 50%; }
+.deep .deck > button:focus-visible { outline: 2px solid #ffcf6bcc; outline-offset: 0; box-shadow: none; }
+.deep header a, .deep footer a { text-shadow: 0 1px 5px #000c, 0 0 1px #000; }
+.deep :is(header, footer) a svg { filter: drop-shadow(0 1px 3px #000a); }
+.deep nav button { background: #140b06a0; border: 1px solid #f6e7c130; box-shadow: none; border-radius: 3px; }
+.deep .playing nav button { background: none; border: none; }
+.deep .expanded.playing :is(.deck, .screen) { display: block; }
+/* a phone on its side: thumbs do not reach the middle, so they may play from the edges */
+@media (max-height: 520px) and (min-aspect-ratio: 6/5) and (pointer: coarse) {
+  .deep .deck::before, .deep .deck::after { display: none; }
+  .deep .deck > #stick { --free: 1; left: 0; top: 24dvh; width: 33vw; height: 76dvh; border-radius: 0; }
+  .deep .deck > #buttonA { left: auto; right: 13vw; top: 58dvh; width: 17vw; height: 38dvh; }
+  .deep .deck > #buttonB { left: auto; right: 0; top: 34dvh; width: 17vw; height: 38dvh; }
+}
+@media (prefers-reduced-motion: reduce) { .deep #film { transition: none !important; } }

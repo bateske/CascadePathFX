@@ -62,13 +62,31 @@ static uint16_t filmFrame,anim;
 static struct{uint32_t at;uint16_t length;}__attribute__((packed)) reel;
 static Mode source,historySource;
 static uint8_t location,originalRow;
-static bool a,b,sel,breakdown,chasing=true;
+static bool a,b,sel,breakdown,chasing;
+// The road. A day on the trail is 24 hours of six ticks, 4.6 seconds. The wagon
+// rolls through all of it and the miles run down as it goes. Whatever happens is
+// first said over the standing wagon, and the landmark is not seen until the party
+// is within a day and a half or 32 miles of it: the loops are too short for more.
+const uint8_t DAY=144,CROSSING=240,JOLT=130;
+enum Word : uint8_t { ROLLING, LEAVING, TROUBLE, ARRIVED };
+static uint8_t hour,stretch,word,spirits;   // ticks into the day, the miles it will bring, what is being said, health
+static uint16_t gait,togo;                  // the turning of the wheels, miles left as the player reads them
+static bool nigh,brisk;                     // landmark in sight, A pressed on the road and not just still held
 static void toast(uint16_t t){notice=t;noticeTicks=42;}
 static void movie(uint8_t id){
     film=id;filmFrame=0;
     fetch(FILMS+id*6,&reel,6);
     // Its tune starts from the top and its own sound runs beside it, 256 samples a picture.
     song=255;play(filmMusic(id));effect(SFX_FILM+id);
+}
+// Films 2 to 15 are shown once a trip, when their moment first comes. The top
+// fourteen bits of the visited stops remember which. After that only the tune plays.
+static bool premiere(uint8_t id){
+    uint32_t bit=1UL<<(16+id);
+    if(j.visited&bit){play(filmMusic(id));return false;}
+    j.visited|=bit;
+    movie(id);
+    return true;
 }
 static void title();
 static int8_t dx,dy;
@@ -142,11 +160,12 @@ static void newGame(){
     memset(j.health,100,5);
     j.month=3;j.day=1;j.visited=1;j.edition=roll(251);
     logbook(32+HOME);
-    enter(BOOK,7);play(1);
+    enter(BOOK,7);movie(1);
 }
 
 static void title(){
     restore();
+    hour=stretch=nigh=0;
     enter(TITLE);
     play(0);
 }
@@ -193,13 +212,24 @@ static void storyKeys(){
     effect(SFX_SIGN);
 
 }
+static void arrive();
+// Back to whatever the party was doing. That is the road, if there is any left.
+static void onward(){
+    if(!j.left&&(j.visited>>j.target)&1){camp();return;}
+    enter(DRIVE);play(musicFor(j.target));
+    brisk=false;
+    word=j.left==j.leg&&!hour?LEAVING:ROLLING;
+    if(!j.left)arrive();   // somebody died on the last day out
+}
 static void roll_out(){
-    enter(DRIVE);play(musicFor(j.target));effect(SFX_WHIP);
+    onward();
+    if(word!=LEAVING)effect(SFX_WHIP);
 }
 static void depart(uint8_t dest){
     j.left=j.leg=(dest==SODA&&j.target==BRIDGER)?162:
                  (dest==DALLES&&j.target==WALLA)?120:mileage(dest);
     j.target=dest;
+    hour=stretch=nigh=0;
     roll_out();
 }
 static void answer(uint16_t msg){
@@ -213,7 +243,7 @@ static void death(uint8_t v,uint8_t why){
 
     victim=v;cause=why;
     answer(T("DIED ON THE TRAIL"));
-    movie(11);
+    play(filmMusic(11));effect(SFX_TOLL);
 }
 static void hurt(uint8_t v,uint8_t n,uint8_t why){
     if(j.health[v]<=n)death(v,why);
@@ -225,9 +255,15 @@ static void arrive(){
     uint8_t r=j.target;
     j.depth=(r==GREEN?40:r==SNAKE?12:2)+roll(5)+((j.sky==2||j.sky==3)?3:0);
 
-    if(r==FINISH){checkpoint(false);enter(ENDING);}
-    else {checkpoint(true);enter(SIGN);}
-    movie(peek(D(1,2,2,3,4,3,5,6,2,3,7,3,2,3,6,3,10,12)+r));
+    checkpoint(r!=FINISH);
+    word=ARRIVED;timer=0;effect(SFX_OXBELL);
+}
+// Would you like to look around? The rivers keep their film for the crossing.
+static void look(){
+    if(j.target==FINISH){enter(ENDING);movie(12);return;}
+    enter(SIGN);
+    uint8_t f=peek(D(0,0,0,3,4,3,5,6,0,3,7,3,0,3,6,3,0,0)+j.target);
+    if(!f||!premiere(f))play(musicFor(j.target));
 }
 
 // Sleep, trade, hunt and travel all spend days against the same clock.
@@ -253,17 +289,31 @@ static bool day(bool sleep){
     return true;
 }
 
-static void travel(){
-    uint8_t was=j.sky;
-    if(!day(false))return;
-    if(j.sky!=was&&j.sky>=2&&j.sky<=4)effect(SFX_RAIN+j.sky-2);   // rain, a storm, snow
+// Morning: how far the team will get today.
+static void dawn(){
     uint8_t ground=j.target<=LARAMIE?18:12;
     int speed=ground+fit(j.stock[OX],0,10)-6+j.pace*4+roll(7)-3;
     if(j.sky==3||j.sky==4)speed-=6;
     if(!j.stock[OX])speed=2;
-    int miles=fit(speed,1,j.left);
+    stretch=fit(speed,1,99);
+}
+static uint16_t ahead(){
+    uint16_t gone=uint16_t(stretch)*hour/DAY;
+    return gone<j.left?j.left-gone:0;
+}
+// Where the wheels have to be for the landmark to come in from the left and stand
+// in front of the team when the miles run out. Whole turns of every loop on top.
+static uint16_t cue(){
+    return 1536+peek(D(0,0,5,5,21,5,5,0,0,5,10,2,112,0,0,50,47,57)+j.target)*4-togo*DAY/stretch;
+}
+// Evening: the miles are behind them, everybody eats, and then things happen.
+static void travel(){
+    uint8_t was=j.sky,miles=fit(stretch,0,j.left);
     j.left-=miles;j.miles+=miles;
+    hour=stretch=0;
+    if(!day(false))return;
     if(!j.left){arrive();return;}
+    if(j.sky!=was&&j.sky>=2&&j.sky<=4)effect(SFX_RAIN+j.sky-2);   // rain, a storm, snow
     uint8_t v=pick(),chance=roll(100);
     if(j.keepsake.grave>j.miles-miles&&j.keepsake.grave<=j.miles)note=GRAVE;
     else if(!j.sick[v]&&roll(100)<(3+j.diet*2+j.pace+(j.stock[COATS]<alive()?5:0)+(j.target==SNAKE?3:0))){
@@ -281,20 +331,26 @@ static void travel(){
     else if(chance<19&&j.sky==4)note=BLIZZARD;
     else if(chance<19&&j.sky==1)note=WATER;
     else if(chance==20&&j.stock[FOOD]>=50)note=NEIGHBOR;
-    else if(!j.stock[FOOD]){effect(SFX_BAD);answer(T("No food left.\nHunt or seek a trade!"));return;}
+    else if(!j.stock[FOOD]){effect(SFX_BAD);toast(T("NO FOOD LEFT. CAMP AND HUNT!"));return;}
     else return;
     logbook(note);
+    word=TROUBLE;timer=0;
+    // How each trouble makes itself known.
+    effect(peek(D(SFX_COUGH,SFX_SPLIT,SFX_NEAR,SFX_OXBELL,SFX_FIRE,SFX_DAWN,SFX_MUD,SFX_GUST,SFX_THUNDER,SFX_PLOP,SFX_GUST,SFX_WHISTLE)+note));
+}
+// It has been said, now it is seen, and answered.
+static void trouble(){
     enter(INCIDENT);
-    uint8_t scene=peek(D(7,15,9,1,8,13,6,11,8,2,8,7)+note);
-    // Follow a relevant establishing shot with a moving incident panel.
-    if(note==BROKEN||note==THEFT||note==GRAVE||note==BLIZZARD||note==TORNADO)movie(scene);
-    else play(note==BERRIES||note==NEIGHBOR?18:note==ILL?12:9);
+    uint8_t scene=note==BROKEN?15:note==THEFT?9:note==TORNADO?8:0;
+    if(!scene||!premiere(scene))play(note==BERRIES||note==NEIGHBOR?18:note==ILL?12:9);
 }
 static void spend(uint8_t n){
     bool resting=mode==REST;
     while(n--)if(!day(true))return;
+    if(!resting){onward();return;}
     camp();
-    if(resting&&j.stock[FOOD]){
+    premiere(7);
+    if(j.stock[FOOD]){
         effect(SFX_DAWN);toast(T("RESTED"));
     }
 }
@@ -311,7 +367,7 @@ static void resolve(){
         }else {effect(SFX_BAD);camp();}
         break;
     case BROKEN:
-        if(a&&j.stock[part]){lose(part,1);enter(DRIVE);}
+        if(a&&j.stock[part]){lose(part,1);onward();}
         else spend(j.job==1?1:3);
         break;
     case THEFT:
@@ -320,31 +376,31 @@ static void resolve(){
         break;
     case LOST_OX:
         if(a)spend(2);
-        else {lose(OX,1);camp();}
+        else {lose(OX,1);onward();}
         break;
-    case FIRE: lose(FOOD,40);lose(COATS,1);camp();break;
-    case BERRIES: lose(FOOD,-25);camp();break;
+    case FIRE: lose(FOOD,40);lose(COATS,1);onward();break;
+    case BERRIES: lose(FOOD,-25);onward();break;
     case STUCK:spend(3);break;
     case TORNADO:
         if(a)spend(2);
-        else {lose(FOOD,50);lose(COATS,2);camp();}
+        else {lose(FOOD,50);lose(COATS,2);onward();}
         break;
     case BLIZZARD:
         if(a)spend(3);
-        else {lose(OX,1);lose(MEDS,1);camp();}
+        else {lose(OX,1);lose(MEDS,1);onward();}
         break;
     case WATER:
         if(a)spend(1);
-        else {j.sick[pick()]=1;camp();}
+        else {j.sick[pick()]=1;onward();}
         break;
     case NEIGHBOR:
         if(a){
             lose(FOOD,50);
             lose(MEDS,-1);
             answer(T("They gave us a spare tonic."));
-        }else camp();
+        }else onward();
         break;
-    default:camp();break;
+    default:onward();break;
     }
 }
 
@@ -357,7 +413,8 @@ static uint8_t load,meat;
 static bool armed,raiding,striding;
 static void animal(Target &t){
     t.v=roll(2)?1:-1;
-    t.x=t.v>0?-28:155;
+    t.x=60+roll(200);              // out of sight for a while. The heavy ones take twice as long
+    t.x=t.v>0?-28-t.x:155+t.x;
     t.y=50+roll(53);
     t.k=roll(4);t.down=0;
     if(t.k==2&&j.target>=PASS)t.k=3;
@@ -366,7 +423,7 @@ static void animal(Target &t){
 static void hunt(bool raid){
     if(!j.stock[SHOTS]){effect(SFX_DRY);answer(T("No bullets. Try trading."));return;}
     if(!raid&&j.stock[FOOD]>=2000){effect(SFX_DENY);answer(T("No room in the wagon."));return;}
-    enter(HUNT);if(!raid)movie(14);else play(10);
+    enter(HUNT);if(raid)play(10);else premiere(14);
     // Far enough down the panel that his head is clear of the trees.
     px=64;py=88;ax=-1;ay=0;load=meat=0;mark=-1;armed=false;
     raiding=raid;
@@ -415,7 +472,7 @@ static void stalk(int8_t sx,int8_t sy){
             reachWagon=fit(dist(t.x-px),0,reachWagon);
         }else{
             if(t.k<2||timer%2)t.x+=t.v;
-            if(t.x< -30||t.x>157)animal(t);
+            if(t.v>0?t.x>157:t.x< -30)animal(t);
         }
         if(t.x<0||t.x>127)continue;
         int x=t.x-px,y=t.y-py,d=x*ax+y*ay;
@@ -452,7 +509,7 @@ static void stalk(int8_t sx,int8_t sy){
         }
         return;
     }
-    if(b||timer>=390||((!j.stock[SHOTS]||meat==100)&&load==0)){
+    if(b||timer>=1000||((!j.stock[SHOTS]||meat==100)&&load==0)){
         meat=fit(meat,0,2000-j.stock[FOOD]);
         if(meat)logbook(GOT_GAME);
         lose(FOOD,-meat);
@@ -469,6 +526,8 @@ static uint8_t hazard(uint8_t method){
     if(!method)return d<=4?(j.target==BLUE_FORD?12:4):d<=6?32:90;
     return d<4?53:10+(j.sky==3?15:0)+(j.target==SNAKE?12:0);
 }
+// A ferry has other wagons waiting for it.
+static uint8_t queue(){return 1+(j.day*7u+j.miles)%3;}
 static void crossing(){
     if(row==3){
         if(day(true)){j.depth=fit(j.depth+roll(5)-3,j.target==GREEN?38:2,50);effect(SFX_DAWN);}
@@ -481,6 +540,7 @@ static void crossing(){
         }
     }
     uint8_t method=row,risk=hazard(row);
+    if(method==2&&j.target!=SNAKE)for(uint8_t n=queue();n--;)if(!day(true))return;
     if(!day(false))return;
     if(method==2){
         if(j.target==SNAKE)lose(COATS,guideFee());
@@ -489,6 +549,8 @@ static void crossing(){
     cause=roll(100)<risk;
     enter(FERRY,method);play(6);
     effect(SFX_LAUNCH);
+    // The first time they get over on their own wheels, the film is the crossing.
+    if(!cause&&method<2&&premiere(2))timer=CROSSING-1;
 }
 static void landed(){
     logbook(cause?SWAMPED:CROSSED);
@@ -529,7 +591,7 @@ static void steer(int8_t sx){
             hurt(v,24,10);
             if(mode!=RAFT){
                 if(!alive())return;
-                mode=RAFT;timer=now;film=255;effect(SFX_TOLL);
+                mode=RAFT;timer=now;play(filmMusic(10));
             }
         }
     }
@@ -648,7 +710,7 @@ static void campAction(){
     case 0:proceed();break;
     case 1:enter(PARTY);break;
     case 2:hunt();break;
-    case 3:rest=2;enter(REST);movie(7);break;
+    case 3:rest=2;enter(REST);break;
     case 4:case 5:break;
     case 6:bargain();break;
     case 7:back=CAMP;enter(MAP,latest());break;
@@ -659,7 +721,7 @@ static void campAction(){
     case 13:checkpoint(true);effect(SFX_CLASP);title();break;
     case 9:
         if(atPost())shop();
-        else {enter(FISH);movie(13);hookX=64;hookY=49;lineLB=catchLB=0;}
+        else {enter(FISH);premiere(13);hookX=64;hookY=49;lineLB=catchLB=0;}
         break;
     }
 }
@@ -675,17 +737,19 @@ static void update(uint8_t now){
     dx=repeat?sx:0;dy=repeat?sy:0;
     sel=press&UP_BUTTON;
     anim++;
-    if(noticeTicks)--noticeTicks;
     if(film!=255){
         if(a||b||filmFrame>=reel.length){
             film=255;hush();
-            if(mode==SIGN)play(musicFor(j.target));
+            if(mode==SIGN||mode==DRIVE)play(musicFor(j.target));
+            if(mode==CAMP)play(3);
+            if(mode==BOOK)play(1);
             if(a||b)effect(SFX_TICK);
             if(mode==CINEMA)enter(ARCHIVE,row);
         }
         return;
     }
     ++timer;
+    if(noticeTicks)--noticeTicks;
     if(mode!=HUNT&&mode!=RAFT&&mode!=FISH&&mode!=FERRY){
         if(a||b)effect(a?SFX_CHOOSE:SFX_BACK);
         else if(mode==DRIVE?press:dx||dy)effect(mode==NAME?SFX_LETTER:leafing()&&mode!=BOOK&&mode!=STORY?SFX_PAGE:SFX_TICK);
@@ -764,7 +828,7 @@ static void update(uint8_t now){
         if((press&B_BUTTON)&&row!=NITEM){enter(ADVICE,row);break;}
         if(a&&row==NITEM){
             if(j.stock[OX]<2&&j.target==HOME){effect(SFX_DENY);row=0;break;}
-            if(!j.target){depart(KANSAS);movie(1);}
+            if(!j.target)depart(KANSAS);
             else camp();
             checkpoint(true);
         }else if(b){
@@ -793,13 +857,32 @@ static void update(uint8_t now){
         break;
 
     case DRIVE:
+        if(word==ARRIVED){
+            if(a||(b&&j.target==FINISH))look();else if(b)camp();
+            break;
+        }
+        if(word==TROUBLE){
+            if(timer>=64||(timer>12&&(a||b)))trouble();
+            break;
+        }
         if(b){camp();break;}
         if(sel){back=DRIVE;enter(MAP,latest());break;}
         if(press&(LEFT_BUTTON|RIGHT_BUTTON))chasing=!chasing;
-        if(held&DOWN_BUTTON){
-            --timer;
-            if(held&A_BUTTON)anim+=7;
-        }else if(timer>=((held&A_BUTTON)?6:30)){timer=0;travel();}
+        // How far it is to the next place is said before the whip cracks.
+        if(word==LEAVING){
+            if(timer>=90||(timer>12&&a)){word=ROLLING;effect(SFX_WHIP);}
+            break;
+        }
+        brisk=(held&A_BUTTON)&&(a||brisk);
+        if(held&DOWN_BUTTON){gait+=brisk?8:1;break;}
+        if(!stretch)dawn();
+        gait+=1+brisk;hour+=1+brisk;
+        togo=ahead();
+        if(!nigh&&togo<=32&&togo*2<=stretch*3){nigh=true;gait=cue();}
+        // No two days are alike. The wheels make up the difference where nobody sees it.
+        if(nigh&&(timer&1)&&gait!=cue())gait+=int16_t(cue()-gait)>0?1:-1;
+        // They stop when they are there, and not in the evening.
+        if(hour>=DAY||!togo)travel();
         break;
     case SCOUT:
         row=looped(row+dx,FINISH+1);
@@ -838,18 +921,18 @@ static void update(uint8_t now){
     case CROSS:move(4);if(b)camp();else if(a)crossing();break;
     case FERRY:
 
-        if(timer==40&&cause)effect(SFX_SWAMP);
-        if(timer>=74)landed();
+        if(timer==JOLT&&cause)effect(SFX_SWAMP);
+        if(timer>=CROSSING)landed();
         break;
     case INCIDENT:
-        // How each trouble makes itself known, once the film is over.
-        if(timer==1)effect(peek(D(SFX_COUGH,SFX_SPLIT,SFX_NEAR,SFX_OXBELL,SFX_FIRE,SFX_DAWN,SFX_MUD,SFX_GUST,SFX_THUNDER,SFX_PLOP,SFX_GUST,SFX_WHISTLE)+note));
         if(a||b)resolve();
         break;
     case ANSWER:
         if(a||b){
+            bool grave=message==T("DIED ON THE TRAIL");
             if(!alive())enter(EPITAPH);
-            else camp();
+            else onward();
+            if(grave&&film==255)premiere(11);
         }
         break;
     case HUNT:stalk(sx,sy);break;

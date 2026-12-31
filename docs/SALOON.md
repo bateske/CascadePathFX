@@ -1,0 +1,202 @@
+<a id="top"></a>
+
+# The saloon
+
+[Step inside](https://bateske.github.io/CascadePathFX/) · [Back to the README](../README.md) · [How it is built](../BUILDING.md#the-lifelike-saloon)
+
+The [web page](https://bateske.github.io/CascadePathFX/) of Cascade Path FX is a building you walk into. Behind the swinging doors stands a wooden arcade cabinet, and on it runs the real Arduboy game, the same cartridge you can put on the handheld. Everything around it is drawn live in the browser, and nearly all of it can be touched.
+
+<a href="https://bateske.github.io/CascadePathFX/"><img src="shots/street.jpg" width="100%" alt="The front of the saloon in the evening sun, with its sign, two lanterns and the swinging doors"></a>
+
+**What there is:** [Playing](#playing) · [The weather and the hour](#the-weather-and-the-hour) · [The notebook](#the-notebook) · [Things to touch](#things-to-touch) · [The piano](#the-piano) · [Spoilers](#spoilers)
+
+**How it works:** [The picture](#the-picture) · [Things that move](#things-that-move) · [The sound](#the-sound) · [Reading the game](#reading-the-game) · [Loading](#loading) · [Keeping the pace](#keeping-the-pace) · [When something is missing](#when-something-is-missing) · [What is stored](#what-is-stored)
+
+## Playing
+
+Press **Enter** or push the doors with a click or a tap. The game is already running when you arrive, and you hear it from the street.
+
+| | Keyboard | On the cabinet |
+|---|---|---|
+| D-pad | Arrow keys | The stick |
+| A | **Z** | The red button |
+| B | **X** | The green button |
+| Pause and help | **P**, or **H** for the notebook | The bell |
+| Mute | **M** | The loudspeaker in the corner |
+| Closer | **F** | The frame in the corner |
+
+- **On a phone or tablet** drag the stick with one thumb and press the buttons with the other. The room is framed anew for tall and wide screens.
+- **Closer** brings the game's screen up to the edges of the window, still on its round glass.
+- **Hold the right mouse button** to look around a little. Let go and your eyes are back on the game.
+- **Your trip is kept** at every landmark and whenever you choose Save in camp.
+- **The game comes first.** Its screen stays the brightest thing in the room, and nothing in the room moves by itself while you play, apart from flames, weather and what you have set going.
+
+<img src="shots/inside.jpg" width="100%" alt="The cabinet in the saloon, with the bar and the bottles on the left and the piano and a wanted poster on the right">
+
+## The weather and the hour
+
+Outside there are ten kinds of sky: clear, cloudy, dusty, rain, storm, the hour after rain, fog, snow, bright frost and thaw. Before you set out they come by chance and turn into one another every few minutes, and a day from dawn to dawn lasts five. The storm only comes from the trail.
+
+Once you are on the road, the sky over the saloon is the sky over your wagon.
+
+- **It knows a little before you do.** The page works out the game's next days while you still live the present one. It clouds over in here while you drive in the sun. When the wind gets up and the light goes bad, a tornado may be near.
+- **What strikes them strikes here.** Tornado and blizzard come to the building in the same moment as they come to the wagon.
+- **The hour is how tired they are.** A rested company has daylight. Every day without a camp makes it later, faster if you push on or somebody is sick, until you play by lamplight. Let them rest and the sun comes up.
+
+<img src="shots/storm.jpg" width="49%" alt="The saloon in a storm at night, lit by its two lanterns"> <img src="shots/snow.jpg" width="49%" alt="The cabinet on a winter morning, with snow behind the window">
+
+## The notebook
+
+**H**, the bell or *How to play* opens a pioneer's notebook in the room itself. It has 22 written and drawn pages: the machine and its handles, what to buy, a day's road, keeping people alive, camp, every place on the route, rivers, troubles, hunting, fishing and the rapids.
+
+Turn its leaves with the arrow keys or a click, or take one by its edge and drag it. Touch a line in the contents and the book falls open there. Its ribbon can be picked up and laid where you like. A screen reader is given the text of every page.
+
+## Things to touch
+
+- **Bottles** rock against their neighbours, and the drink in them sloshes. Run your hand along the shelf. Large ones ring low, small ones high.
+- **The tin mug, the glasses, the lanterns, the stool, the piano lid and its pedals** all do what you would expect, or nearly.
+- **The candle** goes out at a touch and on again at another. Hold it and you can carry it through the room, and its light goes with it.
+- **The wanted poster** comes off its nail and is held before your eyes. It is a sheet of paper and behaves like one.
+- **The window panes** may be tapped. The drops run.
+- **The glass of the screen** has a little dust on it, which your hand wipes off.
+- **Wood and cloth** give up a breath of dust when knocked on. Metal clinks.
+- **A very wide window** shows more of the room: on the left a real Arduboy FX-C in its clear case, running the same game, and on the right a clock.
+- **The pointer** is an old leather glove whose fingers know what they are over.
+
+## The piano
+
+The row of letters under the numbers is the white keys from middle C on, and the numbers are the black ones. It also plays with the mouse or with fingers, several at once.
+
+Somebody is listening. If you want to find out what they like by yourself, stop reading here.
+
+## Spoilers
+
+The last five pages of the notebook are not in its contents, and they ask you to keep quiet. This is what they say.
+
+<details>
+<summary><b>The five by the window</b></summary>
+
+While the title or the songbook is on the machine, play its tune along with it, in any octave. A little early or late is forgiven. Every right note glows and earns a cent. Keep a run going and it earns two, three, then four, and as many coins are thrown at the piano. They bounce, roll and lie where they fall.
+
+A song played from the first bar to the last earns one to five stars and as many pairs of clapping hands. The wind then carries in its sheet of music, stamped with the stars, and lays it on the pile on the piano. The pile spreads out to be thumbed through. There are twenty songs.
+
+With five stars on all of them the whole cabinet turns into one lump of gold, for good, and rather badly carved.
+</details>
+
+<details>
+<summary><b>The candle and the poster</b></summary>
+
+Bring them together. The fire eats its way through the paper from where you touched it, pieces tear off and fall, and soot stays on the wall for a while. Somebody across the street has words for you. Touch the bare nail for a new poster.
+</details>
+
+<details>
+<summary><b>What happens when a company reaches Oregon</b></summary>
+
+The sun comes out, whatever the sky was doing. The five put down their cards and applaud, more the more of your people made it, with whistles and a boot or two for all five. The piano sits in with the song on the machine, by itself, until you lay your hands on it.
+
+Then the mail comes: a card blows in at the door with one of ten hand-coloured engravings of the trail on the front. On the back one of the survivors tells your whole journey in a few lines: the days, the rivers, who was lost and where. Cards are kept in a pile on the piano, up to sixty of them.
+</details>
+
+<details>
+<summary><b>If all five made it</b></summary>
+
+A beer comes sliding down the bar. The glass depends on how much money your people have left. Take it, hold the button to drink, and leave the empty one alone for a moment.
+
+Every mug makes the room a little less steady. After the fifth you fall over, the machine plays a cradle song in the dark, and you get up in the street. The console has been switched off and on, and the room is as it was at first. Only the music and the mail on the piano are still yours.
+</details>
+
+<p align="right"><a href="#top">Back to the street</a></p>
+
+---
+
+# How it works
+
+The page is plain JavaScript modules without a framework or a build step. [three.js](https://github.com/mrdoob/three.js) manages buffers, textures and shaders; every material and every pass over the picture is written for this page in GLSL. [Ardens](https://github.com/tiberiusbrown/Ardens) runs the cartridge as WebAssembly. All of it is static and served by GitHub Pages. The code is in [arcade/saloon](arcade/saloon), and [BUILDING.md](../BUILDING.md#the-lifelike-saloon) says what each file does.
+
+## The picture
+
+- **Model.** The house has 708,000 triangles in 50 pieces, among them the snow and the gold that are seldom shown, and 148 bottles and glasses that share five shapes. It is made by a script and stored compressed in 5.3 MB.
+- **Baked light.** A path tracer on the graphics card worked out how sky, sun, lamps, screen and candle each light the room, in separate layers together with their directions. The page mixes the layers live, so the sun can go in and the candle out without a new bake.
+- **Live light.** Two shadow maps follow the sun and moving things, and are drawn again only when something has moved and there is a sun at all. Two reflection probes are renewed bit by bit when the light changes, and blend in so that no mirror ever jumps.
+- **One pass, one pixel.** Colour, movement, surface and material are packed into a single 128-bit pixel per point, together with its depth. Everything after that reads from there.
+- **After it:** ambient occlusion, screen reflections gathered over many frames, light shafts through dusty air, temporal upscaling, depth of field, bloom and a film-like grade that belongs to each weather.
+- **The game's screen** is drawn as a round tube with a thin dark line between its 128 × 64 pixels. Up close, one of its pixels is a whole number of yours wherever that costs little.
+- **Skies** are unrolled from 4K panoramas, five of them for ten kinds of weather and every hour.
+
+## Things that move
+
+Nearly everything is worked out as it happens. There are no recorded animations.
+
+| Thing | How |
+|---|---|
+| Flames in the lanterns | Three-dimensional gas on the graphics card, one volume for each lantern on fast cards |
+| Wind | A two-dimensional flow from the street to the back wall, with doors that push it and your body in its way. Rain, snow and dust drift in it |
+| Drops on the panes | Particles that hit, gather, grow heavy and run |
+| Mist beyond the window | A shallow fluid with a height |
+| Poster, sheet music, notebook leaves, postcards | Paper as points that keep their distance, resist bending and push against the air |
+| Notebook ribbon | Cloth, 68 rows of three points, that lies on the real outline of the leaves |
+| Fire on the poster | A burning line over a grid, with flame and smoke in a gas of 98,000 cells |
+| Coins | Rigid discs with spin, friction and a ring that depends on what they hit |
+| Beer | 44 × 44 columns that slosh and never lose a drop, with foam that clings and runs down. The mug follows every ray through glass, beer and out again |
+
+At rest, paper, coins, bottles and beer cost next to nothing.
+
+## The sound
+
+- **The game** plays through a small paper cone, the cabinet's wooden box and the room with its walls where they are, worked out for each ear. From the street it is dull and far away. It is queued beside the page in an audio worklet, so that a slow frame cannot tear it.
+- **Wind, rain, thunder, crickets, fire, glass, wood, metal and paper** are synthesised.
+- **The piano's strings** are computed one by one in a worker while the page loads, slightly sour and with tacks in the hammers, as saloon keepers liked it.
+- **The five listeners** have recorded voices from CC0 sources and sit in five places behind you. There are never more than five. Use headphones.
+- The page is silent when it is muted or in a hidden tab.
+
+## Reading the game
+
+The game does not know that it stands in a saloon. The page finds the game's journal in the emulator's memory by its layout and only ever reads it: the date, the miles, the weather, the health of the five.
+
+[oracle.js](arcade/saloon/oracle.js) has the game's rules for weather, trouble, supplies and health written down a second time. With the number that all luck is rolled from, it knows the days to come, or how likely they are. A test sets out with four companies and compares every evening with what was said beforehand. The music is found the same way, by the lengths of its twenty tunes, so that the listeners know which note is due.
+
+## Loading
+
+A first visit loads about 45 MB on a fast desktop in some 180 files. The loading screen is a small scene with the game's own figures, whose pace follows the load. It runs in a worker and walks evenly whatever happens behind it.
+
+Behind it the page does everything that would otherwise be felt later:
+
+1. **Files** are all sent for early, in parallel, and each up to three times. This includes the notebook's pages, the postcards and the finest scans the machine will use.
+2. **Shaders** are compiled in parallel by the browser. The most expensive one, the beer mug, is begun first of all.
+3. **What was built is used once:** the walk through the doors in five steps, snow, the fire, the gold, flying coins and sheets, the dust, the beer. Windows only finishes some shaders at their first use, which can take seconds. The first glass of beer used to stop the page for 3.7 seconds that way; now nothing waits.
+4. **Strings and voices** are made ready.
+5. **The quality is chosen** by timing real frames at the door and at the cabinet.
+6. **The page is drawn beneath the black,** and the curtain only goes up when forty frames in a row have come in time.
+
+On a desktop computer with a GeForce RTX 4080 this takes about eight to eleven seconds without counting the network. On a later visit the files come from the browser's cache.
+
+## Keeping the pace
+
+There are eleven steps of quality, from all effects at full resolution down to half of it with a few of them. The page starts with what suited this graphics card last time, or with a guess from its name, and measures the time of every frame. If frames are late it goes down, by up to three steps at once, and it goes up again only after a long quiet spell. Finer scans are never loaded in the middle of a game: a machine that has proved to be faster gets them on its next visit.
+
+`?quality=0` to `?quality=5` holds a level. More words for the address are in [BUILDING.md](../BUILDING.md#the-lifelike-saloon).
+
+## When something is missing
+
+- **Without WebGL 2, a graphics card or enough speed** a painted saloon opens instead, with the same game and the same controls. `?flat` shows it on purpose. If the graphics card gives up in the middle of a game, the painted room takes over and the game goes on.
+- **With reduced motion** switched on in your system you stand at the cabinet at once, without the walk. The camera does not sway, paper takes the short way and lightning is faint.
+- **A file that does not come** costs what belongs to it and not the page, wherever that is possible.
+
+The game itself needs WebAssembly.
+
+## What is stored
+
+Everything stays in your browser on your device. The page has no account, no cookies and no analytics, and it loads nothing from other sites.
+
+| What | Where |
+|---|---|
+| The console's saves: trips, scores, stamps, the last grave | IndexedDB, by the emulator |
+| Songs and their stars | `saloon-songs` in local storage |
+| Postcards, the last sixty | `saloon-cards` |
+| The journey being written along for the next card | `saloon-trip` |
+| The kinds of weather that are still to come before one comes again | `saloon-weather` |
+| The quality step for this graphics card | `saloon-step` |
+
+Sources and licences are in [CREDITS.md](../CREDITS.md).
+
+<p align="right"><a href="#top">Back to the street</a></p>

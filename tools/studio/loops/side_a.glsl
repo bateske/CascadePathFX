@@ -19,6 +19,9 @@
 //@ loop side-07-rest frames=128 size=128,48 arg=107 fps=31.25 sharp=.8 hold=.05 key=-.4,.9
 //@ loop side-08-roll frames=512 size=128,48 arg=8 fps=31.25 sharp=.8 hold=.05 key=-.4,.9
 //@ loop side-08-rest frames=128 size=128,48 arg=108 fps=31.25 sharp=.8 hold=.05 key=-.4,.9
+// The long miles in between: the same country before its landmark has come over the horizon.
+//@ loop side-prairie frames=512 size=128,48 arg=204 fps=31.25 sharp=.8 hold=.05 key=-.7,.7
+//@ loop side-plains frames=512 size=128,48 arg=206 fps=31.25 sharp=.8 hold=.05 key=.3,.9
 #include "core.glsl"
 // Every library clock runs on this instead, so each loop closes on itself.
 float TT;
@@ -37,7 +40,7 @@ const float OXS=.92;                                // the oxen, a size down so 
 // packer can quote the first quarter for the other three.
 const float LAP=4.*4.*OXSTRIDE*OXS;                 // metres of road in a loop: 16 ox steps
 const float WAGX=90.;                               // where the wagon stands, pixels from the left
-bool ROLL;int SITE;
+bool ROLL,OPEN;int SITE;                            // OPEN: a road with no landmark on it yet
 float X,G;                                          // metres covered, and the same as a share of the loop
 vec2 P;                                             // pixels: x from the left, y up from the wheels
 vec3 RO,RD;
@@ -521,7 +524,7 @@ void back4(){
     b=min(b,abs(P.y-26.5)-1.2*smoothstep(15.,3.,abs(P.x-19.)));
     if(b<0.)INK=0.;
     float sx=lay(span,22.);
-    if(spire(sx,P.y)>.5){float to=sign(SUN.x-P.x);INK=r>SUNR+.5&&spire(sx+to*1.5,P.y)<.5&&abs(P.x-90.)>21.?1.:0.;}
+    if(!OPEN&&spire(sx,P.y)>.5){float to=sign(SUN.x-P.x);INK=r>SUNR+.5&&spire(sx+to*1.5,P.y)<.5&&abs(P.x-90.)>21.?1.:0.;}
     // the plain smokes with light, and the foot of the rock drowns in it
     float haze=15.5+1.8*sin(P.x*.085+TAU*U)+2.4*(live(vec2(P.x*.055,3.),1.,.35)-.5)+3.*smoothstep(100.,126.,P.x);
     if(P.y<haze)INK=1.;
@@ -658,6 +661,7 @@ float nearby(vec2 o){                                // whatever is going by clo
         }else if(SITE==3){g=max(clump(q,11.,21.,.75,3.),clump(r,10.,18.,.8,5.));}
         else if(SITE==4){g=max(boulder(q,15.,14.,3.),clump(vec2(lay(N,82.)+o.x,y),8.,20.,.15,8.));g=max(g,clump(r,9.,17.,-.15,5.));}
         else if(SITE==5){}                           // nothing: black on this black plain it would only bite pieces out of them
+        else if(SITE==6&&OPEN)g=max(clump(q,9.,16.,.15,3.),clump(r,8.,12.,-.1,5.));   // the graves lie by the rock
         else if(SITE==6){                            // somebody who came this far
             g=max(seg(q,vec2(1.5,-2),vec2(-.6,25.),1.9,1.7),seg(q,vec2(-6.,16.8),vec2(6.6,18.6),1.7,1.6));
             r.x-=.09*r.y;g=max(g,step(abs(r.x),4.8)*step(r.y,13.+4.6*sqrt(max(0.,1.-r.x*r.x/23.))));
@@ -773,7 +777,7 @@ void light(){
     if(SITE==8)RIMS=1.;
 }
 void shoot(vec2 uv){
-    SITE=ARG%100;ROLL=ARG<100;
+    SITE=ARG%100;OPEN=ARG>=200;ROLL=ARG<100||OPEN;
     TT=ROLL?.65*sin(TAU*U*4.):.65*sin(TAU*U);
     G=U;
     if(!ROLL)G=SITE==0?.0706:SITE==1?.10:SITE==2?.09:SITE==3?.08:SITE==4?.138:SITE==5?-.288:SITE==6?-.23:SITE==7?.3:.2;X=ROLL?U*LAP:0.;
@@ -786,7 +790,7 @@ void shoot(vec2 uv){
     // First pass the rock, second the company. One march, one normal and one
     // shadow in the source keep the compiler quick.
     float t=-1.,sh=1.,px=1./PXM,foc=FOC;vec3 p=vec3(0),n=vec3(0,1,0),l=KEY;bool soilhit=false;
-    for(int k=SITE==6?0:1;k<2;k++){
+    for(int k=SITE==6&&!OPEN?0:1;k<2;k++){
         vec3 o=RO,d=RD;vec2 far=vec2(8.,26.);float e=.01,off=.02;vec3 sp=vec3(.04,5.,18.);SET=1-k;
         if(k==0){
             float s=ROLL?.56:.43,x=lay(FAR,60.);

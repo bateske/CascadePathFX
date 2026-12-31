@@ -10,20 +10,28 @@
   <meta property="og:url" content="https://bateske.github.io/CascadePathFX/">
   <meta property="og:title" content="Play Cascade Path FX">
   <meta property="og:description" content="Independence to Oregon City, 1848. The whole game in your browser, on an arcade machine made of wood.">
-  <meta property="og:image" content="https://bateske.github.io/CascadePathFX/arcade/card.png?v=1.1.1">
+  <meta property="og:image" content="https://bateske.github.io/CascadePathFX/arcade/card.jpg?v=1.2.0">
   <meta property="og:image:alt" content="A wooden arcade cabinet running Cascade Path FX in an old saloon">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://bateske.github.io/CascadePathFX/">
   <link rel="icon" type="image/webp" href="arcade/icon.webp?v=1.1.1">
   <link rel="preload" href="arcade/CascadeWood.woff?v=1.1.1" as="font" type="font/woff" crossorigin>
-  <link rel="preload" href="arcade/front.webp?v=1.1.1" as="image" type="image/webp" media="(min-aspect-ratio: 1/1)">
-  <link rel="preload" href="arcade/front-tall.webp?v=1.1.1" as="image" type="image/webp" media="(max-aspect-ratio: 9999/10000)">
-  <link rel="preload" href="arcade/door-left.webp?v=1.1.1" as="image" type="image/webp">
-  <link rel="preload" href="arcade/door-right.webp?v=1.1.1" as="image" type="image/webp">
-  <link rel="preload" href="arcade/plank.webp?v=1.1.1" as="image" type="image/webp">
-  <link rel="stylesheet" href="arcade/saloon.css?v=1.1.1">
+  <link rel="stylesheet" href="arcade/saloon.css?v=1.2.0">
+  <script>
+    // The real saloon needs WebGL 2. Without it, or with ?flat, the painted one opens as before.
+    if (window.WebGL2RenderingContext && 'noModule' in document.createElement('script') && !/[?&]flat\b/.test(location.search)) document.documentElement.classList.add('deep');
+    // Everything the building begins with is sent for at once, not when the script before it has been read (larder.js).
+    if (document.documentElement.classList.contains('deep')) {
+      for (const n of 'main stage film weather days trail sound touch dust burn glove larder glsl pieces fire glass mist frost geometry paper strings encore songs tips props crowd sheets engraver cards postcard jubilee trip duet applause beer mug brew notebook leaf ribbon room oracle puff pack slide pour stupor vendor/three vendor/meshopt'.split(' ')) {
+        const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'arcade/saloon/' + n + '.js' + (n === 'main' ? '?v=1.2.0' : ''); document.head.append(l);
+      }
+      window.larder = {}; for (const n of ['scene.json', 'scene.bin', 'light/light.json', 'light/corners.bin']) (window.larder[n] = fetch('arcade/saloon/' + n).then(r => { if (!r.ok) throw new Error(n); return r.blob(); })).catch(() => {});
+    }
+  </script>
 </head>
 <body>
+  <script src="arcade/road.js?v=1.2.0"></script>
+  <canvas id="film" aria-hidden="true"></canvas>
   <div class="stage room" aria-hidden="true"></div>
   <div class="shade" aria-hidden="true"></div>
 
@@ -49,7 +57,7 @@
   <main>
     <section id="splash" aria-label="Outside the saloon">
       <div class="hanging">
-        <h1><i class="rope"></i><i class="rope"></i><img src="arcade/sign.webp?v=1.1.1" width="1500" height="700" alt="Cascade Path FX" fetchpriority="high"></h1>
+        <h1 aria-label="Cascade Path FX"><i class="rope"></i><i class="rope"></i><img src="arcade/sign.webp?v=1.1.1" width="1500" height="700" alt="Cascade Path FX" loading="lazy"></h1>
         <div class="under">
           <i class="rope"></i><i class="rope"></i>
           <button id="start" disabled><span>Hitching the oxen</span></button>
@@ -68,11 +76,11 @@
       <div class="legs"></div>
       <picture>
         <source media="(max-aspect-ratio: 4/5)" srcset="arcade/cabinet-tall.webp?v=1.1.1" width="1200" height="1548">
-        <img class="cabinet" src="arcade/cabinet.webp?v=1.1.1" width="1500" height="1560" fetchpriority="low" alt="A plain arcade cabinet built from wooden planks.">
+        <img class="cabinet" src="arcade/cabinet.webp?v=1.1.1" width="1500" height="1560" loading="lazy" alt="A plain arcade cabinet built from wooden planks.">
       </picture>
       <div class="screen">
-        <script src="arcade/saloon.js?v=1.1.1" onerror="credit.textContent='The page did not arrive whole. Reload it to try again.'"></script>
-        <iframe id="player" title="Cascade Path FX, running in the Ardens emulator" src="arcade/player.html?v=1.1.1" allow="autoplay" tabindex="-1"></iframe>
+        <script src="arcade/saloon.js?v=1.2.0" onerror="credit.textContent='The page did not arrive whole. Reload it to try again.'"></script>
+        <iframe id="player" title="Cascade Path FX, running in the Ardens emulator" src="arcade/player.html?v=1.2.0" allow="autoplay" tabindex="-1"></iframe>
       </div>
       <div class="deck">
         <div id="stick" role="img" aria-label="Stick. Drag it to choose, steer and aim, or use the arrow keys."></div>
@@ -97,7 +105,7 @@
     </a>
   </footer>
 
-  <dialog id="guide" aria-labelledby="guideTitle">
+  <dialog id="guide" tabindex="-1" aria-labelledby="guideTitle">
     <h2 id="guideTitle">How to play</h2>
     <div class="bill">
       <p id="lead">Five travelers, one wagon and at least 1,871 miles to Oregon City. Feed everyone.</p>
@@ -105,7 +113,7 @@
         <dt>Stick <kbd>← ↑ ↓ →</kbd></dt>
         <dd>Choose and aim. On the road, up opens the map, left and right change the camera.</dd>
         <dt>A <kbd>Z</kbd></dt>
-        <dd>Start and confirm. Press it three times to set out with a wagon already stocked. Hold it on the road to hurry.</dd>
+        <dd>Start and confirm. Press it four times to set out with a wagon already stocked. Hold it on the road to hurry.</dd>
         <dt>B <kbd>X</kbd></dt>
         <dd>Make camp, or go back. On the title page, read the guide.</dd>
       </dl>
@@ -114,7 +122,10 @@
       <p class="keys">P pauses, M mutes and F fills the screen.</p>
       <p class="small">Runs on <a href="https://github.com/tiberiusbrown/Ardens/releases/tag/v0.25.16" target="_blank" rel="noopener">Ardens</a>, <a href="arcade/vendor/LICENSE.txt" target="_blank" rel="noopener">MIT license</a>.</p>
     </div>
+    <div class="leaf" aria-live="polite"></div>
     <button id="back" autofocus>Back</button>
   </dialog>
+  <button id="home" type="button">Back to the game</button>
+  <script type="module" src="arcade/saloon/main.js?v=1.2.0" onerror="document.documentElement.classList.remove('deep'); window.road?.end()"></script>
 </body>
 </html>

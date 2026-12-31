@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Look at the saloon without its film</title><style>html,body{margin:0;background:#000}canvas{display:block}</style>
+<script type="module">
+import * as T from '../../docs/arcade/saloon/vendor/three.js';
+import {Stage, Eye, shader, pass, target} from '../../docs/arcade/saloon/stage.js';
+import {COMMON} from '../../docs/arcade/saloon/glsl.js';
+import {WEATHER} from '../../docs/arcade/saloon/weather.js';
+const Q = new URLSearchParams(location.search), w = WEATHER[Q.get('weather') || 'clear'], t0 = performance.now();
+const R = new T.WebGLRenderer({antialias: false, alpha: false, powerPreference: 'high-performance'}); R.setSize(innerWidth, innerHeight); R.autoClear = false; R.outputColorSpace = T.LinearSRGBColorSpace; document.body.append(R.domElement); R.getContext().getExtension('EXT_color_buffer_float');
+const s = new Stage(R, {tier: +(Q.get('tier') || 4)}); s.lampsC = w.lamp;
+const V = (x, y, z) => new T.Vector3(x, y, z), W = innerWidth, H = innerHeight, G = target(W, H, {count: 3, depthBuffer: true}), L = target(W, H, {depthBuffer: true}); G.depthTexture = L.depthTexture = new T.DepthTexture(W, H, T.FloatType);
+const copy = shader(`${COMMON} in vec2 uv; out vec4 o; uniform sampler2D t; void main() { o = texture(t, uv); }`, {t: {value: G.textures[+(Q.get('buffer') || 0)]}});
+const P = (Q.get('eye') || (Q.get('at') === 'in' ? '0,1.45,1.75' : '0,1.55,10.2')).split(',').map(Number), yaw = +(Q.get('yaw') || 0) * Math.PI / 180, pitch = +(Q.get('pitch') || 0) * Math.PI / 180, inside = P[2] < 4.7;
+const half = +(Q.get('half') || (inside ? .336 : .343)), shift = +(Q.get('shift') || (inside ? -.111 : .026));
+const b = V(Math.sin(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)), r = V(0, 1, 0).cross(b).normalize(), u = b.clone().cross(r);
+const st = s.load(w); 
+const orig = s.lampsAt.bind(s);
+// lamps have to burn before the mirrors look
+const cap = s.capture.bind(s); s.capture = k => { orig(w.lamp, V(.0, .0, .0)); cap(k); };
+s.first = () => orig(w.lamp, V(0, 0, 0)); await st; console.log('loaded in', Math.round(performance.now() - t0), 'ms');
+if (Q.get('fine')) await s.finer();
+orig(w.lamp, V(.8, .74, .6)); s.screenU.uScreenC.value.set(2, 1.85, 1.5);
+s.U.uPlain.value = Q.has('plain') ? 1 : 0; const e = new Eye().set(V(...P), r, u, b, half, half * W / H, shift);
+const show = shader(`${COMMON} in vec2 uv; out vec4 o; uniform sampler2D t; uniform float k; void main() { vec3 c = texture(t, uv).rgb * k; c = c * (2.51 * c + .03) / (c * (2.43 * c + .59) + .14); o = vec4(pow(sat(c), vec3(1. / 2.2)), 1); }`, {t: {value: L.texture}, k: {value: +(Q.get('expose') || w.expose[inside ? 1 : 0])}});
+const gl = R.getContext(), px = new Uint8Array(4);
+function frame() { s.shadows(true); s.aim(e, e.vp); s.show(['in', 'out', 'pane']); R.setRenderTarget(G); R.setClearColor(0, 1); R.clear(); R.render(s.scene, new T.Camera()); pass(R, copy, L); R.setRenderTarget(L); R.render(s.late, new T.Camera()); pass(R, show, null); }
+frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); const t1 = performance.now(); for (let i = 0; i < 20; i++) frame(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); console.log('frame', ((performance.now() - t1) / 20).toFixed(2), 'ms', R.info.render.triangles, 'triangles'); requestAnimationFrame(() => { frame(); window.done = true; });
+</script>

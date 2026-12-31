@@ -103,7 +103,7 @@ The game shows one picture every 32 ms, so moving loops are shot with fps=31.25.
 |---|---|---|---|
 | `book` | 128,40 | 128 | beside the list of names on the party page. Type covers the left 14 cells (56 px), keep that part black. Wagon and family at first light on the right |
 | `side-00-rest` .. `side-17-rest` | 128,48 | 128 | arrived. The landmark, the wagon halted, the family about their business |
-| `side-00-roll` .. `side-17-roll` | 128,48 | 512 | the road to that landmark from the side. Wagon, oxen and walkers moving left in the right-hand half, three depths of country sliding past, the landmark itself coming slowly by |
+| `side-00-roll` .. `side-17-roll` | 128,48 | 512 | the last days to that landmark from the side. The game times it so that the landmark comes in from the left and stops beside the team. Wagon, oxen and walkers moving left in the right-hand half, three depths of country sliding past, the landmark itself coming slowly by |
 | `chase-00` .. `chase-17` | 128,48 | 384 | the same road from behind the wagon's shoulder, moving |
 | `chase-storm`, `chase-snow`, `side-storm`, `side-snow` | 128,48 | 384, 512 | the same two views in rain and snow, for any place. They hide the country, so no landmark |
 | `incident-00` .. `incident-11` | 128,32 | 192 | a wide strip between two lines of type. Ill, broken, night theft, lost ox, wagon fire, berries, stuck, a grave, tornado, bad water, blizzard, hungry neighbours |
@@ -111,8 +111,11 @@ The game shows one picture every 32 ms, so moving loops are shot with fps=31.25.
 | `field-raid` | 128,48 | 256 | a clearing at night. The circled wagons and one low fire stand in the dark above row 17, below them pale moonlit ground for the riders and the man to stand on |
 | `field-lake` | 128,48 | 256 | under water. Surface at row 13, a rowing boat is drawn there by the game. Fish cross at rows 24, 34 and 44. Shafts of light, weed, a black deep |
 | `field-river` | 128,48 | 128 | the Columbia rushing towards us. We stand on the raft looking down river. Vanishing point at the middle, row 12. Banks and cliffs close in on both sides |
-| `field-ferry` | 128,48 | 74 at loop=0 | one crossing from right bank to left, wagon aboard, safe |
-| `field-swamped` | 128,48 | 74 at loop=0 | the same until frame 40, then the wagon heels over and floods |
+| `side-prairie`, `side-plains`, `side-desert`, `chase-prairie`, `chase-plains`, `chase-desert` | 128,48 | 512, 384 | the long road between landmarks in both views, with nothing to arrive at. The player looks at these the most. South Pass and the Blue Mountains lend theirs to the high passes and the woods |
+| `field-ferry` | 128,48 | 240 at loop=0 | one crossing from right bank to left, wagon aboard, safe. The near bank leaves the picture, the far one arrives |
+| `field-swamped` | 128,48 | 240 at loop=0 | the same until frame 130, then the wagon heels over and floods |
+| `field-ford`, `field-float` | 128,48 | 240 at loop=0 | the same river with the team wading, and with the wagon caulked and afloat |
+| `field-ford-lost`, `field-float-lost` | 128,48 | 240 at loop=0 | the same until frame 130, then it is swamped |
 | `letters-east`, `letters-west` | 128,32 | 9 stills each, landmarks 0 to 8 and 9 to 17 | an illustration above camp talk, like a wood engraving in a journal |
 | `charts` | 128,48 | 18, one per landmark | the hand-drawn trail map with that stop marked |
 | `fire` | 128,40 | 192 | campfire and fiddler, behind the songbook |

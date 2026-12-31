@@ -1,0 +1,4 @@
+// The picture that stands for the page elsewhere: node tools/saloon/card.mjs out.png ["weather=snow&at=inside&quality=5"] [1200x630]. Without at=inside it is the front of the house
+import {lab} from './lab.mjs';
+const [out, query = 'weather=snow&hold&at=inside&quality=5', size = '1200x630'] = process.argv.slice(2), l = await lab({size: size.split('x').map(Number), ratio: 2, log: false}), nap = t => new Promise(r => setTimeout(r, t));
+try { await l.go('docs/index.html?noroad&' + query); for (let i = 0; i < 60 && !await l.eval(`document.documentElement.classList.contains('shown')`); i++) await nap(250); if (/at=inside/.test(query)) await l.eval(`document.getElementById('start').click(), 1`); await l.eval(`document.head.append(Object.assign(document.createElement('style'), {textContent: 'body * { visibility: hidden !important } #film { visibility: visible !important }'})), 1`); await nap(6500); await l.shot(out); } finally { await l.close(); }

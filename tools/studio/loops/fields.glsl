@@ -1,10 +1,14 @@
 // Places the game plays on, and two pictures that sit behind lists.
 //@ loop field-hunt frames=256 size=128,48 fps=31.25 sharp=.8
 //@ loop field-raid frames=256 size=128,48 fps=31.25 sharp=.8 key=.2,1
-//@ loop field-ferry frames=74 size=128,48 fps=31.25 loop=0 sharp=.8 hold=.06 key=0,1
-//@ loop field-swamped frames=74 size=128,48 fps=31.25 loop=0 sharp=.8 hold=.06 key=0,1
+//@ loop field-ferry frames=240 size=128,48 fps=31.25 loop=0 sharp=.8 hold=.06 key=0,1 arg=0
+//@ loop field-swamped frames=240 size=128,48 fps=31.25 loop=0 sharp=.8 hold=.06 key=0,1 arg=0
 //@ loop fire frames=192 size=128,40 fps=31.25 sharp=.85 hold=.05 key=-.7,.7
 //@ loop book frames=128 size=128,40 fps=31.25 sharp=.85 hold=.05 key=0,1
+//@ loop field-ford frames=240 size=128,48 fps=31.25 loop=0 sharp=.8 hold=.06 key=0,1 arg=1
+//@ loop field-ford-lost frames=240 size=128,48 fps=31.25 loop=0 sharp=.8 hold=.06 key=0,1 arg=1
+//@ loop field-float frames=240 size=128,48 fps=31.25 loop=0 sharp=.8 hold=.06 key=0,1 arg=2
+//@ loop field-float-lost frames=240 size=128,48 fps=31.25 loop=0 sharp=.8 hold=.06 key=0,1 arg=2
 #include "core.glsl"
 #include "march.glsl"
 #include "sky.glsl"
@@ -15,7 +19,10 @@
 #include "land.glsl"
 #include "faces.glsl"
 #include "fire.glsl"
-const int HUNT=0,RAID=1,SAFE=2,SWAMPED=3,HEARTH=4,DAWN=5;
+const int HUNT=0,RAID=1,HEARTH=4,DAWN=5;                 // strips 2, 3 and 6 on are crossings, even ones get there dry
+#define OVER (SHOT==2||SHOT==3||SHOT>5)
+#define LOSING (OVER&&SHOT%2==1)
+const int FERRYBOAT=0,WADING=1,AFLOAT=2;                  // ARG: how they go over
 
 // ---- drawing on the panel ----------------------------------------------
 // The meadow is drawn in OLED pixels: x 0..128 from the left, y 0..48 down.
@@ -235,7 +242,8 @@ void raid(vec2 uv){
 // to left on a rope, bow towards -x. Metres, still water at y=0. The moon is
 // behind it all, so everything aboard is ink on silver and the canvas glows.
 const int DECK=81,BANK=83,SURGE=84,BOX=85,CASK=86;
-const float DECKY=.55,LEFTBANK=-7.7,RIGHTBANK=8.1,LOST=40./31.25;
+const float LEFTBANK=-9.8,RIGHTBANK=11.2,LOST=130./31.25;
+#define DECKY (ARG==WADING?-.52:ARG==AFLOAT?-.98:.55)      // what the wheels stand on, or how deep she floats
 float AT,YAW,ROLL,PITCH,HEAVE;                           // where she is and how she lies
 float TIP,REAR,SINK,GONE;                                // the wagon going over. GONE is seconds since the jolt
 vec3 SWIM;float SWAM;                                    // the near ox, once he is off the deck
@@ -250,7 +258,8 @@ const vec3 NEAROX=vec3(-1.45,0,-.62);                    // where he stands on t
 void ferry(vec3 p){
     vec3 q=aboard(p);
     float b=sdBox(q-vec3(-.4,.2,0),vec3(5.3,.9,2.1));
-    if(b>.6)put(b,DECK,q);
+    if(ARG!=FERRYBOAT){}
+    else if(b>.6)put(b,DECK,q);
     else{
         float up=.40*smoothstep(3.4,5.1,abs(q.x+.4));     // the ends sweep up to the landing
         put((sdBox(q-vec3(-.4,.17+up,0),vec3(5.1,.33,1.75))-.04)*.9,DECK,q);
@@ -260,13 +269,15 @@ void ferry(vec3 p){
     vec3 w=q;w.z-=1.0;w.yz=rot(TIP)*w.yz;w.z+=1.0;        // she heels to the upstream side
     w-=vec3(2.2+.5*SINK,-.15*SINK,.2*SINK);w.x=-w.x;
     w.xy=rot(REAR)*(w.xy+vec2(1.3,0))-vec2(1.3,0);        // tail first, her front wheels in the air
-    wgTongue=GONE>.12?0.:1.;wagon(w,GONE*2.5,0.,.6+1.5*TIP);
+    wgTongue=GONE>.12?0.:1.;wagon(w,ARG==WADING&&GONE<=0.?-AT:GONE*2.5,0.,.6+1.5*TIP);
     float fear=ease(.05,.4,GONE);
     vec3 o=q-vec3(-2.05+.75*fear,0,.62);o.x=-o.x;
-    bsHead.y=GONE>0.?mix(.38,.22,fear):.38;ox(o,0.,GONE>0.?OX_STRAIN:OX_STAND,GONE>0.?fear:1.,1.);bsHead.y=.38;
+    bool wet=ARG!=FERRYBOAT;                               // no deck: they walk the bed of the river, or swim it
+    if(ARG==AFLOAT)o.y+=.12+.05*sin(T*4.+1.);
+    bsHead.y=GONE>0.?mix(.38,.22,fear):.38;ox(o,wet?-AT+.4:0.,GONE>0.?OX_STRAIN:wet?OX_WADE:OX_STAND,GONE>0.?fear:1.,1.);bsHead.y=.38;
     if(SWAM>0.){o=p-SWIM;o.xz=rot(-.55*ease(.1,.5,GONE))*o.xz;o.x=-o.x;}
-    else{o=q-NEAROX;o.x=-o.x;}
-    ox(o,GONE>0.?GONE*2.:0.,GONE>.1?OX_WADE:OX_STAND,GONE>.1?ease(.1,.3,GONE):GONE>0.?1.-GONE*10.:1.,0.);
+    else{o=q-NEAROX;o.x=-o.x;if(ARG==AFLOAT)o.y+=.12+.05*sin(T*4.);}
+    ox(o,GONE>0.?GONE*2.:wet?-AT:0.,GONE>.1||wet?OX_WADE:OX_STAND,GONE>.1?ease(.1,.3,GONE):GONE>0.?1.-GONE*10.:1.,0.);
     person(q,JO);
 }
 // What was in the wagon. Thrown over the near side, then afloat. Ink on
@@ -316,7 +327,7 @@ Pose hauling(float t){                                   // hand over hand along
     }
     a.lag=vec3(.06*sin(TAU*c*2.-1.),0,0);return a;
 }
-float passage(float t){float u=t*31.25/74.;return 3.2-5.2*(ease(-.06,1.02,u)-ease(-.06,1.02,0.))/(1.-ease(-.06,1.02,0.));}
+float passage(float t){float u=t/SEC;return 6.2-10.4*(ease(-.05,1.04,u)-ease(-.05,1.04,0.))/(1.-ease(-.05,1.04,0.));}
 // A wet rope: ink on the silver, with drops letting go of the lowest part.
 void line2(vec2 uv,vec2 a,vec2 b,float sag){
     vec2 m=(a+b)*.5-vec2(0,sag*2.);
@@ -324,9 +335,9 @@ void line2(vec2 uv,vec2 a,vec2 b,float sag){
     if(d<PIX*.80){INK=0.;SPECK=0.;}
 }
 void crossing(vec2 uv){
-    GONE=SHOT==SWAMPED?max(T-LOST,0.):0.;float g=GONE;
-    AT=passage(min(T,LOST));if(SHOT==SAFE)AT=passage(T);else AT-=.45*(1.-exp(-g*5.))-1.0*ease(.2,1.1,g);
-    float pan=1.4-2.6*(SHOT==SAFE?U:min(U,40./74.)+.25*(U-min(U,40./74.)))+.12*ease(.05,.8,g);
+    GONE=LOSING?max(T-LOST,0.):0.;float g=GONE;
+    AT=passage(min(T,LOST));if(!LOSING)AT=passage(T);else AT-=.45*(1.-exp(-g*5.))-1.0*ease(.2,1.1,g);
+    float tt=LOSING?min(T,LOST)+.12*g:T,pan=.72*passage(tt)+.4-1.3*tt/SEC+.12*ease(.05,.8,g);     // the lens goes along with her
     float jolt=g>0.?exp(-g*5.)*sin(g*38.):0.;
     YAW=.10+.10*ease(0.,.9,g);
     ROLL=.008*sin(T*3.)+.05*ease(0.,.4,g);
@@ -336,6 +347,8 @@ void crossing(vec2 uv){
     SWAM=step(.0001,g);
     vec3 off=ashore(NEAROX+vec3(0,DECKY,0)),sea=vec3(AT-3.6-.6*g,-.95+.05*sin(T*6.),-3.1);
     SWIM=mix(off,sea,ease(.08,.55,g));SWIM.y+=.5*sin(PI*remap(.08,.55,g));
+    if(ARG!=FERRYBOAT)HEAVE=(ARG==AFLOAT?.10*sin(T*2.7):.035*sin(T*5.3)+.03*sin(T*8.1+1.))-.10*ease(.1,.9,g);
+    if(ARG==AFLOAT){PITCH+=.035*sin(T*1.9);ROLL+=.03*sin(T*2.4+.6);}
     JO=stage(WHO_JONAH,hauling(T),vec3(-4.45,.12,-.35),PI);JO.hk*=1.14;
     vec2 j=vec2(.010,.022)*jolt;
     Cam c=lens(vec3(pan,3.25,-17.),vec3(pan,1.60,0),2.25);uv+=j;vec3 rd=ray(c,uv);
@@ -608,7 +621,7 @@ void portrait(vec2 uv){
     if(length(p-bloom)<.8)SPECK=1.;                          // the eye of the flower is one lit pixel, and it stays
 }
 void scene(vec3 p){
-    if(SHOT==SAFE||SHOT==SWAMPED){
+    if(OVER){
         ferry(p);banks3(p);
         if(GONE>0.){cargo(p);put((p.y-surge(p.xz))*.5,SURGE,p);}
     }else if(SHOT==HEARTH)fiddler(p);
@@ -616,7 +629,7 @@ void scene(vec3 p){
 void shoot(vec2 uv){
     if(SHOT==HUNT){meadow(uv);return;}
     if(SHOT==RAID){raid(uv);return;}
-    if(SHOT==SAFE||SHOT==SWAMPED){crossing(uv);return;}
+    if(OVER){crossing(uv);return;}
     if(SHOT==HEARTH){songbook(uv);return;}
     if(SHOT==DAWN){portrait(uv);return;}
 }
