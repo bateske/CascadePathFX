@@ -27,8 +27,15 @@ const root = document.documentElement, body = document.body, id = n => document.
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(hover: none) and (pointer: coarse)');
 const mix = (a, b, k) => a + (b - a) * k, sat = x => Math.max(0, Math.min(1, x)), ease = x => { x = sat(x); return x * x * x * (x * (x * 6 - 15) + 10); };
 let renderer = null;
-const giveUp = why => { if (dead) return; console.info('The painted saloon it is:', why); dead = true; if (root.classList.contains('down')) { if (body.classList.contains('playing')) window.cabinet.night(); window.cabinet.morning(); } root.classList.remove('deep', 'shown', 'down', 'closeup', 'reading', 'looking', 'there'); body.style.cursor = ''; film?.remove(); if (renderer) setTimeout(() => { renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); /* the card gets its room back */ window.cabinet.notebook = null; window.cabinet.through(null); id('guide').classList.remove('bound'); told('room', 1); told('warm', 1); road?.gone.then(() => road.lift()); document.getElementById('glove')?.remove(); body.classList.remove('gloved'); ears?.mute(true); window.cabinet.room(body.classList.contains('playing') ? 1 : 0); };
+const giveUp = why => { if (dead) return; console.info('The painted saloon it is:', why); dead = true; alive(false); if (root.classList.contains('down')) { if (body.classList.contains('playing')) window.cabinet.night(); window.cabinet.morning(); } root.classList.remove('deep', 'shown', 'down', 'closeup', 'reading', 'looking', 'there'); body.style.cursor = ''; film?.remove(); if (renderer) setTimeout(() => { renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); /* the card gets its room back */ window.cabinet.notebook = null; window.cabinet.through(null); id('guide').classList.remove('bound'); told('room', 1); told('warm', 1); road?.gone.then(() => road.lift()); document.getElementById('glove')?.remove(); body.classList.remove('gloved'); ears?.mute(true); window.cabinet.room(body.classList.contains('playing') ? 1 : 0); };
 let dead = false, film = id('film'), ears = null; const road = window.road, told = (what, share) => road?.part(what, share);
+// Phones and tablets are quick, but a page that takes too much room is thrown out by them without a word. They get a lean saloon
+const agent = navigator.userAgent, phone = /iPhone|iPad|iPod|Android/i.test(agent) || /Macintosh/.test(agent) && navigator.maxTouchPoints > 1;
+// and if a visit ends without a goodbye while somebody is looking, the next one takes less: first the leanest there is, then the painted saloon.
+const ALIVE = 'saloon-alive', DAY = 864e5; let fell = 0; try { const a = JSON.parse(localStorage.getItem(ALIVE)), ago = Date.now() - a?.at; if (a) fell = a.on && (phone || ago < 9e4) ? Math.min(2, a.fell + 1) : ago < (phone ? 7 : 1) * DAY ? a.fell : 0; } catch {}
+if (Q.has('quality') || Q.has('force')) fell = 0;
+const lean = phone || fell > 0 || Q.has('lean'), alive = on => { try { localStorage.setItem(ALIVE, JSON.stringify({at: Date.now(), on, fell})); } catch {} };
+if (root.classList.contains('deep')) { const here = () => alive(!dead && !document.hidden); here(); setInterval(() => { if (!dead && !document.hidden) here(); }, 5000); document.addEventListener('visibilitychange', here); addEventListener('pagehide', () => alive(false)); addEventListener('pageshow', here); }
 
 // What each step costs less. Scale is how much of the picture is truly drawn; the rest is gathered over time.
 const STEPS = [
@@ -37,6 +44,7 @@ const STEPS = [
 ];
 
 async function open() {
+  if (fell > 1) return giveUp('the last two visits ended too soon');
   const day = new Day(today(Q.get('weather')), {hold: Q.has('hold'), time: Q.get('time')});
   let R; try { R = new T.WebGLRenderer({canvas: film, antialias: false, alpha: false, depth: false, stencil: false, powerPreference: 'high-performance', failIfMajorPerformanceCaveat: !Q.has('force')}); renderer = R; } catch { return giveUp('no WebGL 2'); }
   const gl = R.getContext(), info = gl.getExtension('WEBGL_debug_renderer_info'), card = info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
@@ -46,11 +54,12 @@ async function open() {
 
   // ---- where to begin: what was right last time, or a guess from the card's name
   const KEY = 'saloon-step', fixed = Q.has('quality') ? Math.max(0, Math.min(STEPS.length - 1, STEPS.findIndex(s => s.tier === +Q.get('quality')))) : -1;
-  const guess = /RTX|RX (6|7|9)\d\d\d|M\d (Pro|Max|Ultra)|Arc/i.test(card) ? 0 : /GTX 1[06]|GTX 9|RX \d|Apple M|Apple GPU|Radeon Pro/i.test(card) ? 3 : /Iris|Adreno.*7|Vega|Radeon/i.test(card) ? 5 : touch.matches ? 6 : 6;
-  let step = guess, known = false; try { const k = JSON.parse(localStorage.getItem(KEY)); if (k?.card === card) { step = Math.min(STEPS.length - 2, k.step); known = true; } } catch {} if (fixed >= 0) step = fixed;
+  const best = !lean ? 0 : fell ? 9 : 7; // the finest step a phone may have
+  const guess = lean ? best + 1 : /RTX|RX (6|7|9)\d\d\d|M\d (Pro|Max|Ultra)|Arc/i.test(card) ? 0 : /GTX 1[06]|GTX 9|RX \d|Apple M|Apple GPU|Radeon Pro/i.test(card) ? 3 : /Iris|Adreno.*7|Vega|Radeon/i.test(card) ? 5 : touch.matches ? 6 : 6;
+  let step = guess, known = false; try { const k = JSON.parse(localStorage.getItem(KEY)); if (k?.card === card) { step = Math.min(STEPS.length - 2, k.step); known = true; } } catch {} step = Math.max(best, step); if (fixed >= 0) step = fixed;
 
-  const beside = !!gl.getExtension('KHR_parallel_shader_compile'), primed = prime(R, [...STAGE, ...FILM, ...WEATHERS, ...DUST, ...burns(), ...tips(), ...sheets(), ...cards(), ...notebook(), ...puffing()]), brewed = prime(R, [...brewing(), ...pouring()]); brewed.catch(() => {}); // the mug takes the driver longer than all the others together: it is begun with them, and waited for last
-  const S = new Stage(R, {tier: STEPS[step].tier, beside, onstep: k => told('room', k)});
+  const beside = !!gl.getExtension('KHR_parallel_shader_compile'), primed = prime(R, [...STAGE, ...FILM, ...WEATHERS, ...DUST, ...burns(), ...tips(), ...sheets(), ...cards(), ...notebook(), ...puffing()]), malt = () => prime(R, [...brewing(), ...pouring()]), brewed = lean ? null : malt(); brewed?.catch(() => {}); // the mug takes the driver longer than all the others together: it is begun with them, and waited for last
+  const S = new Stage(R, {tier: STEPS[step].tier, beside, lean, onstep: k => told('room', k)});
   S.first = () => S.lampsAt(day.now.lamp, V(0, 0, 0));
   await S.load(day); await primed; told('room', 1); if (dead) return;
   const F = new Film(R, S, day), A = new Sky(R, S, F, day), eye = new Eye(); F.bits = A.scene; A.calm = calm.matches;
@@ -140,7 +149,7 @@ async function open() {
     settle++; if (fixed >= 0 || document.hidden) return; if (settle > 12 && (gap < 250 || document.hasFocus())) { gaps.push(Math.min(gap, 1000)); spent += gap; } if (gaps.length < 40 && !(gaps.length > 7 && spent > 2500)) return; spent = 0; // very slow frames count too, but not those of a page nobody looks at
     const mid = a => a.slice().sort((x, y) => x - y)[a.length >> 1], g = mid(gaps), c = gpu.length > 4 ? mid(gpu) : 0; gaps.length = 0; gpu.splice(0, gpu.length - 8);
     const slow = c ? c > 14.5 || g > 21 && c > 9 : g > 20.5; if (slow) { drops++; const far = (c || g) > 34 ? 3 : (c || g) > 24 ? 2 : 1; if (step >= STEPS.length - 1) { if (g > 70) giveUp('too slow'); return; } choose(Math.min(STEPS.length - 1, step + far), `down, ${(c || g).toFixed(1)} ms`); calmFor = 0; return; }
-    if (c ? c < 7.2 && g < 17.6 : g < 17.2) { if (++calmFor > (c ? 2 : 9) + drops * 6 && step > 0) { choose(step - 1, `up, ${(c || g).toFixed(1)} ms`); calmFor = 0; } } else calmFor = 0;
+    if (c ? c < 7.2 && g < 17.6 : g < 17.2) { if (++calmFor > (c ? 2 : 9) + drops * 6 && step > best) { choose(step - 1, `up, ${(c || g).toFixed(1)} ms`); calmFor = 0; } } else calmFor = 0;
   }
   function timed(draw) {
     if (clock && !query && !marks) { query = gl.createQuery(); gl.beginQuery(clock.TIME_ELAPSED_EXT, query); draw(); gl.endQuery(clock.TIME_ELAPSED_EXT); asked.push(query); query = null; } else draw();
@@ -225,7 +234,7 @@ async function open() {
   // ---- a hand in the room
   const play = new Touch(S, eye, sound, spot), encore = new Encore(S, eye, play, sound, () => now.walk >= 1 && !warming && !stupor.out && !document.hidden && !id('guide').open), book = new Notebook(S, eye, sound, id('guide')), feast = new Jubilee({encore, hands: play, sound, trail, free: () => now.walk >= 1 && !warming && !stupor.out && !document.hidden && !id('guide').open}), own = e => !e.target.closest?.('button, a, dialog, input, #stick'), mouse = {x: -1, y: -1, on: false, over: null, moved: false}, wiping = new Map();
   // the beer is ready before anybody comes in: to build its mug while somebody plays would stop everything
-  let beer = null; const cellar = dt => { if (beer) { beer.mx = play.mx || 0; beer.my = play.my || 0; beer.step(dt, now.full > .02 || book.out); } }, brew = async () => { await brewed; if (dead) return; const b = new Beer(R, S, F, eye, sound, spot); b.hands = play; b.more = () => now.walk >= 1 && !feast.road && !stupor.out; b.setTier(STEPS[step].tier); beer = play.beer = feast.beer = b; };
+  let beer = null; let tapped = false; const cellar = dt => { if (!beer && !tapped && !warming && feast.t >= 0 && feast.living === 5) { tapped = true; brew().catch(e => console.info('No beer:', e?.message)); } /* on a phone it is brewed when it has been earned */ if (beer) { beer.mx = play.mx || 0; beer.my = play.my || 0; beer.step(dt, now.full > .02 || book.out); } }, brew = async () => { await (brewed || malt()); if (dead) return; const b = new Beer(R, S, F, eye, sound, spot); b.hands = play; b.more = () => now.walk >= 1 && !feast.road && !stupor.out; b.setTier(STEPS[step].tier); beer = play.beer = feast.beer = b; };
   const wipe = (e, fresh) => { const h = play.find(e.clientX, e.clientY); if (h?.kind !== 'screen') { dust.at = null; return; } const off = dust.wipe(h.u, h.v, fresh); if (off > .02 || Math.random() < .2) sound.wipe(Math.min(1, .25 + off)); };
   addEventListener('pointerdown', e => {
     mouse.x = e.clientX; mouse.y = e.clientY; play.finger = e.pointerType === 'touch'; if (dead || e.button !== 0 || !own(e) || warming || stupor.out) return;
@@ -277,14 +286,14 @@ async function open() {
     lids.x = .001; beer?.mug.proof(F, eye); return () => { for (const [m, n] of all) { m.visible = false; if (n === 0) m.geometry.instanceCount = 0; } lids.x = 0; };
   }
   async function warm() {
-    encore.tips.lamps = swung; let got = 0; const fetched = [encore.load().then(() => encore.cards.stock()), book.load(true), brew(), S.winter(), S.fining, glove.ready, ...Object.keys(PICTURE).map(async p => { await S.want(p); for (const k of ['sky', 'view', 'wide']) { await next(); if (S.skies[p]?.[k]) R.initTexture(S.skies[p][k]); } }), (async () => { for (const n in WEATHER) { R.initTexture(F.stock(n)); await next(); } })()];
+    encore.tips.lamps = swung; let got = 0; const fetched = [encore.load().then(() => encore.cards.stock()), lean ? book.stock() : book.load(true), ...(lean ? [] : [brew()]), S.winter(), S.fining, glove.ready, ...Object.keys(PICTURE).map(async p => { await S.want(p); for (const k of ['sky', 'view', 'wide']) { await next(); if (S.skies[p]?.[k]) R.initTexture(S.skies[p][k]); } }), (async () => { for (const n in WEATHER) { R.initTexture(F.stock(n)); await next(); } })()];
     const looks = [[0], [.30], [.52], [.75], [1], [1, 'snow'], [0, 'snow'], [1, 'fire'], [1, 'all']], all = fetched.length + looks.length + 3, count = () => told('warm', Math.min(.98, ++got / all));
     await Promise.all(fetched.map(p => settled(p).then(count)));
     const ground = day.ground, look = async (w, extra) => { now.walk = w; now.cut = true; A.meet = true; if (extra === 'snow') day.ground = [.5, 1, 0]; const shown = extra === 'all' ? everything() : null; tick(1 / 60); shown?.(); await next(); if (extra === 'fire') for (const _ of play.burn.meeting()) { tick(1 / 60); await next(); } day.ground = ground; A.meet = false; count(); };
     if (held === null) for (const [w, extra] of looks) if (!dead) await look(w, extra);
     // how fine this machine can draw it at a good pace: asked now, in the two places where one stands, and not while somebody plays
     const px = new Uint8Array(4), cost = async () => { const t = []; for (let i = 0; i < 9 && !dead; i++) { const t0 = performance.now(); tick(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i > 2) t.push(performance.now() - t0); await next(); } return t.sort((x, y) => x - y)[t.length >> 1]; };
-    for (const w of held === null && !known ? [1, 0] : []) { now.walk = w; now.cut = true; let better = false; for (let i = 0; i < 6 && fixed < 0 && !dead; i++) { const ms = await cost(); /* there is more in it than its name says: then it is better to find that out here than in the middle of the game */ if (w && ms < 5.5 && step > 0 && (better || !i)) { better = true; choose(step - 1, `at the door, ${ms.toFixed(1)} ms`); await settled(S.fining); continue; } if (ms < 14 || step >= STEPS.length - 2) break; better = false; choose(Math.min(STEPS.length - 2, step + (ms > 34 ? 3 : ms > 22 ? 2 : 1)), `at the door, ${ms.toFixed(1)} ms`); await settled(S.fining); } count(); }
+    for (const w of held === null && !known ? [1, 0] : []) { now.walk = w; now.cut = true; let better = false; for (let i = 0; i < 6 && fixed < 0 && !dead; i++) { const ms = await cost(); /* there is more in it than its name says: then it is better to find that out here than in the middle of the game */ if (w && ms < 5.5 && step > best && (better || !i)) { better = true; choose(step - 1, `at the door, ${ms.toFixed(1)} ms`); await settled(S.fining); continue; } if (ms < 14 || step >= STEPS.length - 2) break; better = false; choose(Math.min(STEPS.length - 2, step + (ms > 34 ? 3 : ms > 22 ? 2 : 1)), `at the door, ${ms.toFixed(1)} ms`); await settled(S.fining); } count(); }
     await settled(machine); // the cartridge is the heaviest thing on the road, and nothing here has waited for it
   }
   // the sounds need no more than the emulator's voice, so they are made while its cartridge is still on the road

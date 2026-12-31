@@ -179,6 +179,8 @@ There are eleven steps of quality, from all effects at full resolution down to h
 ## When something is missing
 
 - **Without WebGL 2, a graphics card or enough speed** a painted saloon opens instead, with the same game and the same controls. `?flat` shows it on purpose. If the graphics card gives up in the middle of a game, the painted room takes over and the game goes on.
+- **On a phone or tablet** the room is a leaner one. It takes about a third of the graphics memory, because phone browsers throw out a page that needs too much. The notebook's pages are laid out when it is opened, and one of the surprises is made ready only once it has been earned.
+- **If the page is thrown out all the same,** the next visit notices. It opens the leanest room there is, and after a second time the painted saloon, for a week on a phone and a day on a computer.
 - **With reduced motion** switched on in your system you stand at the cabinet at once, without the walk. The camera does not sway, paper takes the short way and lightning is faint.
 - **A file that does not come** costs what belongs to it and not the page, wherever that is possible.
 
@@ -196,6 +198,7 @@ Everything stays in your browser on your device. The page has no account, no coo
 | The journey being written along for the next card | `saloon-trip` |
 | The kinds of weather that are still to come before one comes again | `saloon-weather` |
 | The quality step for this graphics card | `saloon-step` |
+| Whether the last visit ended as it should | `saloon-alive` |
 
 Sources and licences are in [CREDITS.md](../CREDITS.md).
 

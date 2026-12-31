@@ -67,15 +67,16 @@ const GLOWING = `${COMMON} layout(location = 0) out vec4 o; uniform sampler2D uG
 export const SOURCES = [SIFT, SEEP, FACE_OF, SHARPEN, PACK, NOTHING, MIXED, WAYS, GLOWING, ...[[G.GLOBE_VERTEX, G.GLOBE_FRAGMENT], [G.PANE_VERTEX, G.ALLEY_FRAGMENT], [G.PANE_VERTEX, G.STREET_FRAGMENT], [G.BOTTLE_VERTEX, G.BOTTLE_FRAGMENT], [G.SCREEN_VERTEX, G.SCREEN_FRAGMENT], [G.BOY_VERTEX, G.BOY_FRAGMENT], [G.BOY_VERTEX, G.LED_FRAGMENT], [G.SKY_VERTEX, G.SKY_FRAGMENT], [G.DARK_VERTEX, G.DARK_FRAGMENT], [G.SHADOW_VERTEX, G.SHADOW_FRAGMENT], [G.FLAME_VERTEX, G.FLAME_FRAGMENT], [G.CASE_VERTEX, G.CASE_WALLS], [G.CASE_VERTEX, G.CASE_FACE]]];
 
 export class Stage {
-  constructor(renderer, {tier = 3, beside = false, onstep = () => {}} = {}) { this.renderer = renderer; this.tier = tier; this.beside = beside; this.onstep = onstep; this.moving = {}; this.grand = tier > 2 || tier > 0 && innerWidth > innerHeight * 2; /* the land in 4K: for a good card, and for any window that shows much of it */ this.aniso = renderer.capabilities.getMaxAnisotropy(); }
+  constructor(renderer, {tier = 3, beside = false, lean = false, onstep = () => {}} = {}) { this.frugal = lean; /* a phone: it is quick enough for much, but has no room for it */ this.renderer = renderer; this.tier = tier; this.beside = beside; this.onstep = onstep; this.moving = {}; this.grand = !lean && (tier > 2 || tier > 0 && innerWidth > innerHeight * 2); /* the land in 4K: for a good card, and for any window that shows much of it */ this.aniso = renderer.capabilities.getMaxAnisotropy(); }
 
   async load(day) {
     const R = this.renderer, weather = day.now; this.skies = {}; let done = 0; const todo = 11, step = x => { this.onstep(++done / todo); return x; };
     const late = [get('scene.bin', 'arrayBuffer').then(step), get('light/light.json', 'json').then(step), get('light/corners.bin', 'arrayBuffer').then(step)], book = this.book = step(await get('scene.json', 'json')), mats = book.materials, id = n => mats.findIndex(m => m.name === n);
     const maps = {}; const wanted = ['in-sky', 'in-sun', 'in-lamp', 'in-screen', 'in-candle', 'out-sky', 'out-sun', 'out-lamp', 'in-sky-w', 'in-sun-w', 'in-lamp-w', 'out-sky-w', 'out-sun-w', 'out-lamp-w'];
     const kind = c => ({SNOWMAT: id('snow'), MIRRORMAT: id('mirror'), PLAINLY: `(vM == ${id('mirror')} || vM == ${id('red')} || vM == ${id('greenball')} || vM == ${id('soot')} || vM == ${id('foil')})`, WAXMAT: id('wax'), BARMAT: id('bartop'), FRONTMAT: id('mahogany'), SCUFF: book.layers.indexOf('scuff') + '.', BARE: book.layers.indexOf('timber') + '.', ...(c.kind === 'V' ? {CORNER: 1} : {}), ...(c.atlas === 'in' ? {INSIDE: 1} : {}), ...(c.node === 'white' || c.node === 'black' ? {KEYS: 1} : {}), ...(c.node === 'poster' ? {PAPER: 1} : {}), ...(c.node === 'boy' ? {HELD: 1, BOARDMAT: id('board'), ALUMAT: id('alu'), STICKERMAT: id('sticker')} : {}), ...(c.when === 'wood' ? {WOOD: 1} : c.when === 'gold' ? {NUGGET: 1} : {}), ...(c.when === 'snow' ? {SNOWY: c.node ? '.115' : 'mix(.40, .115, smoothstep(.45, .75, p.y))'} : c.when === 'dry' ? {SNOWY: '.30 * uDeepSnow / max(1. - uDeepSnow, .001)'} : {})}), sorts = new Map(), white = new Map(), green = this.beside && !day.first.ground[1]; for (const c of book.chunks) if (!c.name.startsWith('shade')) { const d = kind(c); (green && c.when === 'snow' ? white : sorts).set(JSON.stringify(d), [VERTEX, FRAGMENT, d]); } this.white = {kinds: [...white.values()], meshes: []}; const primed = prime(R, [...sorts.values()]);
-    const cuts = picture('tex/carve.webp'), copper = picture('tex/board.webp'), pics = Promise.all([...wanted.map(async n => { maps[n] = await picture(`light/${n}.webp`); }), this.want(day.first.pic)]).then(step);
+    const cuts = picture('tex/carve.webp'), copper = picture('tex/board.webp'), pics = Promise.all([...(this.frugal ? [] : wanted.map(async n => { maps[n] = await picture(`light/${n}.webp`); })), this.want(day.first.pic)]).then(step);
     const scans = this.tier > 3 ? this.scans(book.layers, 'tex/', 1024, step) : this.scans(book.layers, 'tex/half/', 512, step); this.fine = this.tier > 3;
+    if (this.frugal) ahead(...wanted.map(n => `light/${n}.webp`));
     ahead('glove.bin', 'yeehaw.mp3', ...Object.keys(PICTURE).flatMap(p => p === day.first.pic ? [] : [`tex/sky-${p}.webp`, `tex/view-${p}.webp`, ...(this.grand ? [`tex/wide-${p}.webp`] : [])]));
     for (const p of [pics, scans, copper, cuts, ...late]) p.catch(() => {}); const [raw, light, spots] = await Promise.all(late), {chunks, shapes} = await unpack(book, raw); step(); this.light = light; const board = await copper; board.generateMipmaps = true; board.minFilter = T.LinearMipmapLinearFilter; board.anisotropy = 8; const carve = await cuts; carve.generateMipmaps = true; carve.minFilter = T.LinearMipmapLinearFilter; carve.anisotropy = 8;
     await pics; this.colour = (await scans)[0]; this.detail = (await scans)[1];
@@ -92,7 +93,7 @@ export class Stage {
     const side = {};
     for (const s of ['in', 'out']) side[s] = {uLift: {value: 1}, uEnv: {value: null}, uProbe: {value: PROBE[s]}, uShadow: {value: null}, uSun: {value: this.sun[s]}, uSunC: {value: new V3()}, uLamp: {value: s === 'in' ? [lamps[2], lamps[3], lamps[4], lamps[5]] : [lamps[0], lamps[1], zero, zero]}, uWeather: {value: new V4()}, uGain: {value: Array.from({length: 5}, () => new V3())}};
     this.side = side; this.lamps = lamps; this.keys = new T.DataTexture(new Float32Array(64 * 2 * 4), 64, 2, T.RGBAFormat, T.FloatType); this.keys.needsUpdate = true; U.uKeys.value = this.keys;
-    this.bake(maps); this.dress(day, 0); step();
+    await this.bake(maps); this.dress(day, 0); step();
 
     Object.assign(U, {uCarry: {value: new V4()}, uBlaze: {value: new V4()}, uBlazeC: {value: new V3()}, uSoot: {value: 0}}); this.line = new T.DataTexture(new Float32Array(SHEET[0] * SHEET[1] * 4), ...SHEET, T.RGBAFormat, T.FloatType); this.line.minFilter = this.line.magFilter = T.NearestFilter; this.line.needsUpdate = true;
 
@@ -140,12 +141,13 @@ export class Stage {
   async replace() { this.fine = true; try { const [a, b] = await this.scans(this.book.layers, 'tex/', 1024, undefined, true); this.colour.dispose(); this.detail.dispose(); this.colour = a; this.detail = b; this.U.uColour.value = a.texture; this.U.uDetail.value = b.texture; } catch (e) { this.fine = false; this.fining = null; } }
 
   // Every kind of light keeps a layer of its own, so that the sun can go in and the candle out.
-  bake(maps) {
-    const R = this.renderer, size = this.light.map >> (this.tier < 2 ? 1 : 0), u = {a: {value: null}, k: {value: 1}};
+  // A phone unpacks one map after the other: all fourteen together would take a quarter of a gigabyte for a moment
+  async bake(maps) {
+    const at = async n => maps[n] || picture(`light/${n}.webp`), gone = t => { if (this.frugal) { t.dispose(); t.image.close?.(); } }, R = this.renderer, size = this.light.map >> (this.frugal || this.tier < 2 ? 1 : 0), u = {a: {value: null}, k: {value: 1}};
     const one = shader(MIXED, u), way = shader(WAYS, u); this.maps = {};
     for (const s of ['in', 'out']) {
       const kinds = s === 'in' ? ['sky', 'sun', 'lamp', 'screen', 'candle'] : ['sky', 'sun', 'lamp'], o = {minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false}, L = new T.WebGLArrayRenderTarget(size, size, kinds.length, {type: T.UnsignedInt101111Type, format: T.RGBFormat, ...o}), W = new T.WebGLArrayRenderTarget(size / 2, size / 2, 3, {type: T.UnsignedByteType, format: T.RGBAFormat, ...o});
-      kinds.forEach((k, i) => { u.a.value = maps[`${s}-${k}`]; u.k.value = this.light.peaks[`${s}-${k}`]; pass(R, one, L, i); if (i < 3) { u.a.value = maps[`${s}-${k}-w`]; pass(R, way, W, i); } }); this.maps[s] = {uLight: {value: L.texture}, uWay: {value: W.texture}};
+      for (const [i, k] of kinds.entries()) { const a = u.a.value = await at(`${s}-${k}`); u.k.value = this.light.peaks[`${s}-${k}`]; pass(R, one, L, i); gone(a); if (i < 3) { const b = u.a.value = await at(`${s}-${k}-w`); pass(R, way, W, i); gone(b); } } this.maps[s] = {uLight: {value: L.texture}, uWay: {value: W.texture}};
     }
     R.setRenderTarget(null); for (const t of Object.values(maps)) { t.dispose(); t.image.close?.(); }
   }

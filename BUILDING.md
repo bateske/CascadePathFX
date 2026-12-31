@@ -151,6 +151,7 @@ The page starts at a step that suits the graphics card, measures every frame and
 | `?try=oregon` | A company comes through without a game, once somebody stands at the cabinet. `&left=3` says how many of the five, `&purse=20` how many dollars they have left |
 | `?at=inside` | Starts in front of the cabinet |
 | `?walk=.5` | Holds the walk through the doors |
+| `?lean` | The room as a phone gets it: smaller light maps, no 4K land, never finer than step 7, the notebook's pages and the beer only when they are wanted. About 380 MB on the graphics card instead of 1.1 GB |
 | `?flat` | Opens the painted saloon |
 | `?dry` | The game's sound straight out of the console, without the box and the room, to compare |
 

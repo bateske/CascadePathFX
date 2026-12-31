@@ -5,7 +5,7 @@ import * as T from './vendor/three.js';
 import {ROOMLIGHT, light, solid, put} from './props.js';
 import {Cloth} from './ribbon.js';
 import {Leaves} from './leaf.js';
-import {get} from './larder.js';
+import {get, store} from './larder.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), M = () => new T.Matrix4(), Q = () => new T.Quaternion(), sat = x => Math.max(0, Math.min(1, x)), ease = x => { x = sat(x); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k, PI = Math.PI;
 const PW = .150, PH = .200, LEAVES = 10, ALL = LEAVES * 2 + 2, END = 14, LEAF = .00115, BOARD = .0026, NS = 26, NV = 14, HOLES = [-.0835, -.0560, -.0175, .0140, .0535, .0860], TURNS = [2, 1, 3, 1, 2, 2], TIED = .0098, RISE = .0115, LEAN = .045;
@@ -81,7 +81,7 @@ const even = (v, p) => v < .5 ? .5 * (2 * v) ** p : 1 - .5 * (2 - 2 * v) ** p;
 export class Notebook {
   constructor(S, eye, sound, root) {
     this.S = S; this.eye = eye; this.sound = sound; this.root = root; this.out = false; this.k = 0; this.n = 1; this.lid = 0; this.home = V(); this.zoom = this.zoomed = 1; this.side = 0; this.pan = 0; this.rx = this.ry = 0; this.cx = this.cy = 0; this.come = 0; this.over = null; this.drag = null; this.fingers = new Map(); this.said = {}; this.dist = .4; this.calm = matchMedia('(prefers-reduced-motion: reduce)');
-    const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; this.pages = Array.from({length: ALL}, () => ({value: white})); this.come_ = {value: 0};
+    const white = new T.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); white.needsUpdate = true; this.white = white; this.pages = Array.from({length: ALL}, () => ({value: white})); this.come_ = {value: 0};
     const own = this.own = {...light(S), uMoved: {value: M()}, uTurn: {value: Array.from({length: LEAVES + 2}, () => new T.Vector4(1, 0, PW, 0))}, uRead: {value: V(1, 1, 1)}, uKey: {value: V(0, 0, 1)}, uCome: this.come_, uLine: {value: new T.Vector4()}, uRibbon: {value: Array.from({length: SHADE}, () => new T.Vector4())}, uHoles: {value: HOLES.map((y, h) => new T.Vector2(y, (TURNS[h] - 1) * .00095))}}, side = {side: T.DoubleSide};
     // the leaves, no two cut alike
     this.leaves = []; for (let i = 0; i < LEAVES; i++) {
@@ -106,12 +106,15 @@ export class Notebook {
     this.ribbon();
     this.nets = [...this.leaves, this.front, this.back, this.spine, this.twine, this.rag]; this.home_ = M(); this.sec = {x: new Float32Array(NS + 1), z: new Float32Array(NS + 1)}; this.lay(true); this.hear(root);
   }
+  // On a phone the pages wait in their envelopes, are laid out when the book is opened, and are put away again when it is shut
+  stock() { this.frugal = true; return store('notebook/notebook.json', ...this.pages.map((_, i) => `notebook/${String(i).padStart(2, '0')}.webp`)); }
+  away() { if (!this.frugal || !this.written) return; this.written = this.read = false; this.loading = null; this.come = 0; for (const p of this.pages) if (p.value !== this.white) { p.value.dispose(); p.value = this.white; } }
   // ---- what is written in it. at once: behind the loading screen, where all of it may come together
   async load(atOnce = false) {
     if (this.loading) return this.loading; const one = async i => { const b = await createImageBitmap(await get(`notebook/${String(i).padStart(2, '0')}.webp`)), t = new T.Texture(b); t.format = T.RedFormat; t.flipY = false; t.anisotropy = 8; t.needsUpdate = true; this.S.renderer.initTexture(t); b.close?.(); this.pages[i].value = t; if (!atOnce) await done(); };
     // one page after the other: the next is handed to the graphics card only when it has done with the last, or all of them together would hold up the room
     const gl = this.S.renderer.getContext(), done = async () => { const s = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); for (let i = 0; i < 90; i++) { await new Promise(r => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); }); if (i > 1 && (!s || gl.getSyncParameter(s, gl.SYNC_STATUS) === gl.SIGNALED)) break; } gl.deleteSync(s); };
-    return this.loading = (async () => { this.said = await get('notebook/notebook.json', 'json'); this.tell(); const all = [2, 3, 1, 0, ...Array.from({length: ALL - 4}, (_, i) => i + 4)]; if (atOnce) { await Promise.all(all.map(one)); this.read = true; } else for (const i of all) { await one(i); if (i === 3) this.read = true; } })().catch(e => { console.info('The notebook stays empty:', e?.message); this.loading = null; });
+    return this.loading = (async () => { this.said = await get('notebook/notebook.json', 'json'); this.tell(); const all = [2, 3, 1, 0, ...Array.from({length: ALL - 4}, (_, i) => i + 4)]; if (atOnce) { await Promise.all(all.map(one)); this.read = true; } else for (const i of all) { await one(i); if (i === 3) this.read = true; } this.written = true; if (!this.out && this.k === 0) this.away(); })().catch(e => { console.info('The notebook stays empty:', e?.message); this.loading = null; });
   }
   // for those who have it read to them
   tell() { const to = this.root.querySelector('.leaf'); if (!to || !this.said[1]) return; to.replaceChildren(...[this.n * 2, this.n * 2 + 1].flatMap(p => { const a = document.createElement('article'), b = this.said[p]; if (!b) return []; a.setAttribute('aria-label', p && p < ALL - 1 && p !== END + 1 ? `Page ${p}. ${b.title}` : b.title); for (const [tag, text, page] of b.said) { let e = document.createElement(tag === 'h3' ? 'h3' : 'p'); if (tag === 'a') { const l = document.createElement('button'); l.type = 'button'; l.tabIndex = -1; l.textContent = `${text}, page ${page}`; l.addEventListener('click', () => this.go(page)); e.append(l); } else e.textContent = text; a.append(e); } return [a]; })); }
@@ -158,7 +161,7 @@ export class Notebook {
 
   // ---- once a frame. read: how bright the lamp has to be for these eyes
   step(dt, time, mx, my, read) {
-    if (!this.out && this.k === 0) return false; const calm = this.calm.matches, goal = this.out ? 1 : 0; this.k = calm ? goal : Math.max(0, Math.min(1, this.k + (goal ? dt / .62 : -dt / .46))); if (this.k === 0 && !this.out) { for (const n of this.nets) n.mesh.visible = false; for (const a of this.leaves) { a.t = 0; a.at = 1; } this.lid = 0; this.shown = false; return false; }
+    if (!this.out && this.k === 0) return false; const calm = this.calm.matches, goal = this.out ? 1 : 0; this.k = calm ? goal : Math.max(0, Math.min(1, this.k + (goal ? dt / .62 : -dt / .46))); if (this.k === 0 && !this.out) { for (const n of this.nets) n.mesh.visible = false; for (const a of this.leaves) { a.t = 0; a.at = 1; } this.lid = 0; this.shown = false; this.away(); return false; }
     if (!this.shown) for (const n of this.nets) { n.mesh.visible = true; n.still = 0; } let moved = !this.shown; const fresh = !this.shown; this.shown = true; this.come = Math.min(1, this.come + (this.read ? dt / .5 : 0)); this.come_.value = this.come;
     const lid = this.out ? (this.k > .42 ? 1 : 0) : 0, was = this.lid; this.lid = calm ? goal : lid > this.lid ? Math.min(1, this.lid + dt / .62) : Math.max(lid, this.lid - dt / .34); if (this.lid !== was) moved = true;
     if (!this.out) { const cap = ease(this.lid * 1.3 - .3); /* ahead of the cover */ for (const a of this.leaves) { if (a.awake || a.t > cap) { moved = true; for (let q = 0; q < a.T.length; q++) a.T[q] = Math.min(a.T[q], cap); a.V.fill(0); a.t = Math.min(a.t, cap); } a.awake = false; a.hand = a.grab = a.next = null; a.at = 1; } }
