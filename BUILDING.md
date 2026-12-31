@@ -97,6 +97,8 @@ python tools/saloon/cards.py all
 | `larder.js` | Every file of the saloon comes from here. The first are sent for by `index.html` itself, the rest as soon as the scene's list is read, and each is asked for up to three times. Nothing is left for later: the notebook's pages and the postcards come behind the loading screen as well |
 | `../speaker.js` | The emulator's sound in a queue of a twentieth of a second, played beside the page, so that a slow frame cannot tear it |
 | `stage.js` | Loads the scene, mixes the light maps for the weather, draws shadow maps and reflection probes, and the land outside, unrolled like a panorama from 4K scans so that even the widest screen shows it sharp |
+| `blocks.js` | Cuts the large pieces of the scene into blocks and draws only those that can be seen |
+| `pace.js` | What the machine can do: the test drawing, how fast the line is, and focus, battery and pressure. `main.js` decides by it (`suits`, `govern`, `follow`) |
 | `glsl.js`, `pieces.js` | Materials with their scratches and worn edges, window glass, bottles, flames and the picture tube |
 | `film.js` | The game on the round glass with a thin black line between its pixels and a faint glow around the lit ones, ambient occlusion, reflections gathered over many frames, the two street windows, which are drawn last because one looks through their drops and ice into the finished room, light shafts, upscaling, depth of field, bloom and the final grade |
 | `oracle.js` | The game's own rules for a day on the trail, written down a second time: from the number in its memory that all luck is rolled from it knows the skies and troubles of the coming days, or how likely they are |
@@ -151,7 +153,8 @@ The page starts at a step that suits the graphics card, measures every frame and
 | `?try=oregon` | A company comes through without a game, once somebody stands at the cabinet. `&left=3` says how many of the five, `&purse=20` how many dollars they have left |
 | `?at=inside` | Starts in front of the cabinet |
 | `?walk=.5` | Holds the walk through the doors |
-| `?lean` | The room as a phone gets it: smaller light maps, no 4K land, never finer than step 7, the notebook's pages and the beer only when they are wanted. About 380 MB on the graphics card instead of 1.1 GB |
+| `?lean` | The room as a phone gets it: smaller light maps, scans and picture, no 4K land, never finer than step 7, the notebook's pages, the other skies, the postcards and the beer only when they are wanted. About 210 MB on the graphics card instead of 1.1 GB |
+| `?why` | Writes on the page what the saloon did and why: the card, every step of quality, what a frame costs, and why it gave up. For phones, which have no console |
 | `?flat` | Opens the painted saloon |
 | `?dry` | The game's sound straight out of the console, without the box and the room, to compare |
 

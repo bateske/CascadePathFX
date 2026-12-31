@@ -22,7 +22,7 @@
     if (window.WebGL2RenderingContext && 'noModule' in document.createElement('script') && !/[?&]flat\b/.test(location.search)) document.documentElement.classList.add('deep');
     // Everything the building begins with is sent for at once, not when the script before it has been read (larder.js).
     if (document.documentElement.classList.contains('deep')) {
-      for (const n of 'main stage film weather days trail sound touch dust burn glove larder glsl pieces fire glass mist frost geometry paper strings encore songs tips props crowd sheets engraver cards postcard jubilee trip duet applause beer mug brew notebook leaf ribbon room oracle puff pack slide pour stupor vendor/three vendor/meshopt'.split(' ')) {
+      for (const n of 'main pace blocks stage film weather days trail sound touch dust burn glove larder glsl pieces fire glass mist frost geometry paper strings encore songs tips props crowd sheets engraver cards postcard jubilee trip duet applause beer mug brew notebook leaf ribbon room oracle puff pack slide pour stupor vendor/three vendor/meshopt'.split(' ')) {
         const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'arcade/saloon/' + n + '.js' + (n === 'main' ? '?v=1.2.0' : ''); document.head.append(l);
       }
       window.larder = {}; for (const n of ['scene.json', 'scene.bin', 'light/light.json', 'light/corners.bin']) (window.larder[n] = fetch('arcade/saloon/' + n).then(r => { if (!r.ok) throw new Error(n); return r.blob(); })).catch(() => {});

@@ -8,6 +8,7 @@ import {ferns} from './frost.js';
 import * as G from './pieces.js';
 import {PICTURE} from './days.js';
 import {PANE} from './glass.js';
+import {Blocks, cut} from './blocks.js';
 import {get, ahead} from './larder.js';
 
 const V3 = T.Vector3, V4 = T.Vector4, M4 = T.Matrix4;
@@ -67,7 +68,7 @@ const GLOWING = `${COMMON} layout(location = 0) out vec4 o; uniform sampler2D uG
 export const SOURCES = [SIFT, SEEP, FACE_OF, SHARPEN, PACK, NOTHING, MIXED, WAYS, GLOWING, ...[[G.GLOBE_VERTEX, G.GLOBE_FRAGMENT], [G.PANE_VERTEX, G.ALLEY_FRAGMENT], [G.PANE_VERTEX, G.STREET_FRAGMENT], [G.BOTTLE_VERTEX, G.BOTTLE_FRAGMENT], [G.SCREEN_VERTEX, G.SCREEN_FRAGMENT], [G.BOY_VERTEX, G.BOY_FRAGMENT], [G.BOY_VERTEX, G.LED_FRAGMENT], [G.SKY_VERTEX, G.SKY_FRAGMENT], [G.DARK_VERTEX, G.DARK_FRAGMENT], [G.SHADOW_VERTEX, G.SHADOW_FRAGMENT], [G.FLAME_VERTEX, G.FLAME_FRAGMENT], [G.CASE_VERTEX, G.CASE_WALLS], [G.CASE_VERTEX, G.CASE_FACE]]];
 
 export class Stage {
-  constructor(renderer, {tier = 3, beside = false, lean = false, onstep = () => {}} = {}) { this.frugal = lean; /* a phone: it is quick enough for much, but has no room for it */ this.renderer = renderer; this.tier = tier; this.beside = beside; this.onstep = onstep; this.moving = {}; this.grand = !lean && (tier > 2 || tier > 0 && innerWidth > innerHeight * 2); /* the land in 4K: for a good card, and for any window that shows much of it */ this.aniso = renderer.capabilities.getMaxAnisotropy(); }
+  constructor(renderer, {tier = 3, beside = false, lean = false, thin = false, onstep = () => {}} = {}) { this.thin = thin; /* the line is slow: what is not needed at once comes later, while the room already stands */ this.frugal = lean; /* a phone: it is quick enough for much, but has no room for it */ this.renderer = renderer; this.tier = tier; this.beside = beside; this.onstep = onstep; this.moving = {}; this.grand = !lean && (tier > 2 || tier > 0 && innerWidth > innerHeight * 2); /* the land in 4K: for a good card, and for any window that shows much of it */ this.aniso = renderer.capabilities.getMaxAnisotropy(); }
 
   async load(day) {
     const R = this.renderer, weather = day.now; this.skies = {}; let done = 0; const todo = 11, step = x => { this.onstep(++done / todo); return x; };
@@ -75,9 +76,9 @@ export class Stage {
     const maps = {}; const wanted = ['in-sky', 'in-sun', 'in-lamp', 'in-screen', 'in-candle', 'out-sky', 'out-sun', 'out-lamp', 'in-sky-w', 'in-sun-w', 'in-lamp-w', 'out-sky-w', 'out-sun-w', 'out-lamp-w'];
     const kind = c => ({SNOWMAT: id('snow'), MIRRORMAT: id('mirror'), PLAINLY: `(vM == ${id('mirror')} || vM == ${id('red')} || vM == ${id('greenball')} || vM == ${id('soot')} || vM == ${id('foil')})`, WAXMAT: id('wax'), BARMAT: id('bartop'), FRONTMAT: id('mahogany'), SCUFF: book.layers.indexOf('scuff') + '.', BARE: book.layers.indexOf('timber') + '.', ...(c.kind === 'V' ? {CORNER: 1} : {}), ...(c.atlas === 'in' ? {INSIDE: 1} : {}), ...(c.node === 'white' || c.node === 'black' ? {KEYS: 1} : {}), ...(c.node === 'poster' ? {PAPER: 1} : {}), ...(c.node === 'boy' ? {HELD: 1, BOARDMAT: id('board'), ALUMAT: id('alu'), STICKERMAT: id('sticker')} : {}), ...(c.when === 'wood' ? {WOOD: 1} : c.when === 'gold' ? {NUGGET: 1} : {}), ...(c.when === 'snow' ? {SNOWY: c.node ? '.115' : 'mix(.40, .115, smoothstep(.45, .75, p.y))'} : c.when === 'dry' ? {SNOWY: '.30 * uDeepSnow / max(1. - uDeepSnow, .001)'} : {})}), sorts = new Map(), white = new Map(), green = this.beside && !day.first.ground[1]; for (const c of book.chunks) if (!c.name.startsWith('shade')) { const d = kind(c); (green && c.when === 'snow' ? white : sorts).set(JSON.stringify(d), [VERTEX, FRAGMENT, d]); } this.white = {kinds: [...white.values()], meshes: []}; const primed = prime(R, [...sorts.values()]);
     const cuts = picture('tex/carve.webp'), copper = picture('tex/board.webp'), pics = Promise.all([...(this.frugal ? [] : wanted.map(async n => { maps[n] = await picture(`light/${n}.webp`); })), this.want(day.first.pic)]).then(step);
-    const scans = this.tier > 3 ? this.scans(book.layers, 'tex/', 1024, step) : this.scans(book.layers, 'tex/half/', 512, step); this.fine = this.tier > 3;
+    this.fine = this.tier > 3 && !this.thin; const scans = this.fine ? this.scans(book.layers, 'tex/', 1024, step) : this.scans(book.layers, 'tex/half/', 512, step);
     if (this.frugal) ahead(...wanted.map(n => `light/${n}.webp`));
-    ahead('glove.bin', 'yeehaw.mp3', ...Object.keys(PICTURE).flatMap(p => p === day.first.pic ? [] : [`tex/sky-${p}.webp`, `tex/view-${p}.webp`, ...(this.grand ? [`tex/wide-${p}.webp`] : [])]));
+    ahead('glove.bin'); if (!this.thin) ahead('yeehaw.mp3', ...Object.keys(PICTURE).flatMap(p => p === day.first.pic ? [] : [`tex/sky-${p}.webp`, `tex/view-${p}.webp`, ...(this.grand ? [`tex/wide-${p}.webp`] : [])]));
     for (const p of [pics, scans, copper, cuts, ...late]) p.catch(() => {}); const [raw, light, spots] = await Promise.all(late), {chunks, shapes} = await unpack(book, raw); step(); this.light = light; const board = await copper; board.generateMipmaps = true; board.minFilter = T.LinearMipmapLinearFilter; board.anisotropy = 8; const carve = await cuts; carve.generateMipmaps = true; carve.minFilter = T.LinearMipmapLinearFilter; carve.anisotropy = 8;
     await pics; this.colour = (await scans)[0]; this.detail = (await scans)[1];
 
@@ -105,7 +106,9 @@ export class Stage {
     const geometry = c => { const g = new T.BufferGeometry(); g.setIndex(new T.BufferAttribute(c.index, 1)); g.setAttribute('aP', new T.BufferAttribute(c.P, 4)); g.setAttribute('aN', new T.BufferAttribute(c.N, 2, true)); g.setAttribute('aU', new T.BufferAttribute(c.U, 2, true)); if (c.L) g.setAttribute('aL', new T.BufferAttribute(c.L, 2, true)); return g; };
     const box = c => ({value: new V4(...c.low, c.size / 65535)});
     const put = (g, material, node, list, to = scene) => { const m = new T.Mesh(g, material); m.frustumCulled = false; m.matrixAutoUpdate = false; if (node) { m.matrix.copy(node.m); m.matrixWorld.copy(node.m); node.meshes.push(m); } to.add(m); list?.push(m); return m; };
+    this.blocks = new Blocks(R, book.front);
     for (const c of chunks) {
+      const whole = c.name.startsWith('shade') || ['poster', 'white', 'black'].includes(c.node), cuts = whole ? null : cut(c); /* what bends or is pushed down is always drawn */
       const g = geometry(c), at = c.atlas, node = this.nodes[c.node], uBox = box(c), shade = c.name.startsWith('shade'), corner = c.kind === 'V' && !shade;
       const cast = new T.RawShaderMaterial({glslVersion: T.GLSL3, vertexShader: G.SHADOW_VERTEX, fragmentShader: G.SHADOW_FRAGMENT, side: T.DoubleSide, uniforms: {...soft, uBox}});
       for (const s of ['in', 'out']) if (at === s || s === 'in' && !shade) { const m = put(g, cast, node, null, casts[s]); if (this[c.when]) this[c.when].push([m, .5]); else if (c.when) this.machine[c.when].push(m); }
@@ -115,7 +118,7 @@ export class Stage {
       if (c.node === 'white' || c.node === 'black') own.uKey = {value: new T.Vector2(book.keys.pitch, c.node === 'black' ? .5 : 0)};
       const material = new T.RawShaderMaterial({glslVersion: T.GLSL3, vertexShader: VERTEX, fragmentShader: FRAGMENT, side: T.DoubleSide, blending: T.NoBlending, uniforms: {...U, ...side[at], ...own, ...(corner ? {} : this.maps[at])}, defines: kind(c)});
       if (c.node === 'poster') { this.paper = new Paper(node.home); this.paper.dress(g, uBox); material.uniforms.uMoved = {value: node.home.clone()}; material.uniforms.uLine = {value: this.line}; material.uniforms.uPaper = this.paperU = {value: new V4(0, .9, .33, 0)}; }
-      const kin = c.when === 'wood' || c.when === 'gold', m = put(g, material, node, c.when && !kin ? null : this.group[at]); if (kin) this.machine[c.when].push(m); else if (c.when) this[c.when].push([m, .015, true]); if (green && c.when === 'snow') { scene.remove(m); this.white.meshes.push(m); }
+      const kin = c.when === 'wood' || c.when === 'gold', m = put(g, material, node, c.when && !kin ? null : this.group[at]); if (cuts) this.blocks.add(m, cuts, at === 'in'); m.renderOrder = kin || c.node === 'boy' ? -3 : at === 'out' ? -2 : -1; if (kin) this.machine[c.when].push(m); else if (c.when) this[c.when].push([m, .015, true]); if (green && c.when === 'snow') { scene.remove(m); this.white.meshes.push(m); }
     }
     this.shell(casts.in, soft); this.shell(scene, {uLight: U.uVP}, true);
     this.pieces(book, shapes, geometry, box, put, U, side, day);
@@ -126,24 +129,29 @@ export class Stage {
   }
 
   // Scanned pictures go into two stacks: colours, and slope + roughness + height.
+  // Unpacked they are large, so only a few of them lie about at a time
   async scans(layers, dir, size, step = x => x, gently = false) {
+    ahead(...layers.flatMap(n => [`${dir}${n}.webp`, `${dir}${n}-d.webp`])); let free = gently ? 2 : 8; const queue = [], enter = () => free > 0 ? void free-- : new Promise(r => queue.push(r)), leave = () => { const next = queue.shift(); if (next) next(); else free++; };
+    if (this.frugal) size >>= 1;
     const R = this.renderer, stack = () => { const t = new T.WebGLArrayRenderTarget(size, size, layers.length, {type: T.UnsignedByteType, format: T.RGBAFormat, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: Math.min(this.aniso, this.tier > 3 ? 16 : this.tier > 1 ? 8 : 4), generateMipmaps: false, depthBuffer: false}); return t; }, a = stack(), b = stack();
     const one = shader(SHARPEN, {t: {value: null}});
     const two = shader(PACK, {t: {value: null}});
     let left = layers.length * 2, turn = Promise.resolve(); // gently: one in a frame, or the picture halts
-    const put = async (name, i, to, how) => { const t = await picture(dir + name + '.webp'); if (gently) await (turn = turn.then(() => new Promise(requestAnimationFrame))); how.uniforms.t.value = t; if (!--left) a.texture.generateMipmaps = b.texture.generateMipmaps = true; pass(R, how, to, i); t.dispose(); t.image.close?.(); };
+    const put = async (name, i, to, how) => { await enter(); try { const t = await picture(dir + name + '.webp'); if (gently) await (turn = turn.then(() => new Promise(requestAnimationFrame))); how.uniforms.t.value = t; if (!--left) a.texture.generateMipmaps = b.texture.generateMipmaps = true; pass(R, how, to, i); t.dispose(); t.image.close?.(); } finally { leave(); } };
     await Promise.all(layers.flatMap((n, i) => [put(n, i, a, one), put(n + '-d', i, b, two)]));
-    pass(R, shader(NOTHING, {}), a, 0); pass(R, shader(NOTHING, {}), b, 0);
+    pass(R, shader(NOTHING, {}), a, 0); if (gently) { R.setRenderTarget(null); await new Promise(requestAnimationFrame); } pass(R, shader(NOTHING, {}), b, 0);
     R.setRenderTarget(null); step(); return [a, b];
   }
-  // When the machine turns out to be a better one, the fine scans replace the coarse ones while nobody waits for them.
+  // When the machine turns out to be a better one, or the line was slow, the fine scans replace the coarse ones while somebody is here already.
+  // They come in at the sharpness of the old ones, and then the finest level is let in little by little: nobody sees them arrive.
   finer() { return this.fining ||= this.fine ? Promise.resolve() : this.replace(); }
-  async replace() { this.fine = true; try { const [a, b] = await this.scans(this.book.layers, 'tex/', 1024, undefined, true); this.colour.dispose(); this.detail.dispose(); this.colour = a; this.detail = b; this.U.uColour.value = a.texture; this.U.uDetail.value = b.texture; } catch (e) { this.fine = false; this.fining = null; } }
+  async replace() { this.fine = true; try { const [a, b] = await this.scans(this.book.layers, 'tex/', 1024, undefined, true); this.colour.dispose(); this.detail.dispose(); this.colour = a; this.detail = b; if (this.live) this.sharpen(this.blunt = 1); this.U.uColour.value = a.texture; this.U.uDetail.value = b.texture; } catch (e) { this.fine = false; this.fining = null; } }
 
+  sharpen(lod) { const R = this.renderer, gl = R.getContext(); for (const t of [this.colour, this.detail]) { const on = R.properties.get(t.texture).__webglTexture; if (!on) continue; R.state.bindTexture(gl.TEXTURE_2D_ARRAY, on); gl.texParameterf(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_LOD, lod > 0 ? lod : -1000); } R.state.unbindTexture(); }
   // Every kind of light keeps a layer of its own, so that the sun can go in and the candle out.
   // A phone unpacks one map after the other: all fourteen together would take a quarter of a gigabyte for a moment
   async bake(maps) {
-    const at = async n => maps[n] || picture(`light/${n}.webp`), gone = t => { if (this.frugal) { t.dispose(); t.image.close?.(); } }, R = this.renderer, size = this.light.map >> (this.frugal || this.tier < 2 ? 1 : 0), u = {a: {value: null}, k: {value: 1}};
+    const at = async n => maps[n] || picture(`light/${n}.webp`), gone = t => { if (this.frugal) { t.dispose(); t.image.close?.(); } }, R = this.renderer, size = this.light.map >> (this.frugal ? 2 : this.tier < 2 ? 1 : 0), u = {a: {value: null}, k: {value: 1}};
     const one = shader(MIXED, u), way = shader(WAYS, u); this.maps = {};
     for (const s of ['in', 'out']) {
       const kinds = s === 'in' ? ['sky', 'sun', 'lamp', 'screen', 'candle'] : ['sky', 'sun', 'lamp'], o = {minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false}, L = new T.WebGLArrayRenderTarget(size, size, kinds.length, {type: T.UnsignedInt101111Type, format: T.RGBFormat, ...o}), W = new T.WebGLArrayRenderTarget(size / 2, size / 2, 3, {type: T.UnsignedByteType, format: T.RGBAFormat, ...o});
@@ -153,11 +161,13 @@ export class Stage {
   }
 
   // The pictures of a sky are fetched before they are needed.
-  want(pic) { return this.skies[pic]?.wait || (this.skies[pic] = {wait: Promise.all((this.grand ? ['sky', 'view', 'wide'] : ['sky', 'view']).map(async k => { const t = await picture(`tex/${k}-${pic}.webp`); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; if (k !== 'view') t.wrapS = T.RepeatWrapping; t.onUpdate = () => t.image.close?.(); /* the card has it now */ this.skies[pic][k] = t; })).then(() => { this.skies[pic].here = true; }).catch(e => { delete this.skies[pic]; if (!this.scene) throw e; })}).wait; }
+  want(pic) { return this.skies[pic]?.wait || (this.skies[pic] = {wait: Promise.all((this.grand && !this.thin ? ['sky', 'view', 'wide'] : ['sky', 'view']).map(async k => { const t = await picture(`tex/${k}-${pic}.webp`); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.needsUpdate = true; if (k !== 'view') t.wrapS = T.RepeatWrapping; t.onUpdate = () => t.image.close?.(); /* the card has it now */ this.skies[pic][k] = t; })).then(() => { this.skies[pic].here = true; }).catch(e => { delete this.skies[pic]; if (!this.scene) throw e; })}).wait; }
+  // the land in 4K for a sky that is there already
+  async widen(pic) { const s = this.skies[pic]; if (!this.grand || !s?.here || s.wide) return; const t = await picture(`tex/wide-${pic}.webp`); t.generateMipmaps = true; t.minFilter = T.LinearMipmapLinearFilter; t.wrapS = T.RepeatWrapping; t.onUpdate = () => t.image.close?.(); await new Promise(requestAnimationFrame); this.renderer.initTexture(t); s.wide = t; }
   // Put today's weather on: what it is, what it is turning into, and how far that has come.
   dress(day, flash) {
     const U = this.U, {now} = day, [[ga, va], [gb, vb]] = day.gains; let [na, nb, s] = day.pics; const there = n => this.skies[n]?.here, first = there(na) ? na : there(nb) ? nb : day.first.pic, A = this.skies[first], B = there(nb) ? this.skies[nb] : A, same = A === B, pa = PICTURE[first], pb = PICTURE[there(nb) ? nb : first];
-    U.uSky.value = A.sky; U.uSkyB.value = B.sky; U.uWide.value = A.wide || A.sky; U.uWideB.value = B.wide || B.sky; U.uPan.value.z = A.wide && B.wide ? 1 : 0; U.uView.value = A.view; U.uViewB.value = B.view; U.uTurn.value.set(pa.turn, pb.turn, same ? 0 : s); const by = (x, h) => x.map((v, i) => v * h[i]); U.uSkyC.value.set(...by(ga, now.over)); U.uSkyD.value.set(...by(gb, now.over)); U.uViewC.value.set(...by(va, now.view)); U.uViewD.value.set(...by(vb, now.view)); U.uNight.value.set(now.night, now.stars, now.camp, 0); U.uZoom.value.set(...pa.look, now.storm); U.uZoomB.value.set(...pb.look, now.late);
+    U.uSky.value = A.sky; U.uSkyB.value = B.sky; U.uWide.value = A.wide || A.sky; U.uWideB.value = B.wide || B.sky; this.wideness = A.wide && B.wide ? this.live ? Math.min(1, (this.wideness || 0) + (this.dt || 0) / 1.6) : 1 : 0; U.uPan.value.z = this.wideness; if (this.blunt > 0) this.sharpen(this.blunt = Math.max(0, this.blunt - (this.dt || 0) / 1.6)); U.uView.value = A.view; U.uViewB.value = B.view; U.uTurn.value.set(pa.turn, pb.turn, same ? 0 : s); const by = (x, h) => x.map((v, i) => v * h[i]); U.uSkyC.value.set(...by(ga, now.over)); U.uSkyD.value.set(...by(gb, now.over)); U.uViewC.value.set(...by(va, now.view)); U.uViewD.value.set(...by(vb, now.view)); U.uNight.value.set(now.night, now.stars, now.camp, 0); U.uZoom.value.set(...pa.look, now.storm); U.uZoomB.value.set(...pb.look, now.late);
     const cover = same ? 0 : .34 * Math.sin(Math.PI * s); U.uHaze.value.set(...now.haze); U.uHaze.value.w = Math.min(.95, now.haze[3] + cover); U.uHazeC.value.set(...now.haze); U.uKind.value.set(...now.kind); U.uKind.value.z = Math.min(1, now.kind[2] + cover); U.uIce.value.set(now.frost, now.steam); U.uMistK.value.set(now.mist[0], now.mist[2], now.mist[3], now.grey); U.uDusk.value.set(...now.dusk);
     U.uFlash.value.set(1 + flash * 2.2, 1 + flash * 2.5, 1 + flash * 3.1); const g = this.side, deep = Math.min(1, day.ground[1] * 1.04); U.uDeepSnow.value = deep; for (const [m, at] of this.snow || []) m.visible = deep > at; for (const [m, at] of this.dry || []) m.visible = deep < .97 && (at < .5 || deep < .5);
     for (const [k, sky, sun, f] of [['in', now.skyIn, now.sunIn, .22 + .6 * now.wild], ['out', now.sky, now.sunOut, 1]]) { const w = g[k], more = k === 'in' ? flash * now.wild : 0; /* when it is right overhead the windows throw it across the whole room */ w.uSunC.value.set(...sun); this.sun[k].size.w = sun[0] > .02 ? 1 : 0; w.uGain.value[0].set(sky[0] * (1 + flash * 2.2 * f) + more * 2.0, sky[1] * (1 + flash * 2.5 * f) + more * 2.6, sky[2] * (1 + flash * 3.1 * f) + more * 3.6); w.uGain.value[1].set(...sun); } g.out.uWeather.value.set(...day.ground, g.out.uWeather.value.w);
@@ -197,6 +207,7 @@ export class Stage {
       if (i >= FORM.length) return; const all = book.bottles.filter(b => b.shape === i), M = new T.InstancedInterleavedBuffer(new Float32Array(all.flatMap(b => [...b.m, 0, 1, 0, 0])), 20),  g = new T.InstancedBufferGeometry(), src = geometry(c); g.index = src.index; for (const k of ['aP', 'aN']) g.setAttribute(k, src.attributes[k]);
       M.setUsage(T.DynamicDrawUsage); ['iA', 'iB', 'iC', 'iD', 'iW'].forEach((k, j) => g.setAttribute(k, new T.InterleavedBufferAttribute(M, 4, j * 4))); this.crowd[i] = {all, M, dirty: false}; g.setAttribute('iT', new T.InstancedBufferAttribute(new Float32Array(all.flatMap(b => { const x = b.m[12] * 91.7 + b.m[14] * 57.3; b.lot = x - Math.floor(x); return [b.tone, b.lot]; })), 2)); g.instanceCount = all.length;
       put(g, make(G.BOTTLE_VERTEX, G.BOTTLE_FRAGMENT, {...U, ...side.in, uBox: box(c), uForm: {value: new V4(...FORM[i])}}), null, this.group.in);
+      { const x = all.map(b => b.m[12]), y = all.map(b => b.m[13]), z = all.map(b => b.m[14]), r = .6; if (all.length) this.blocks.whole(this.group.in.at(-1), [Math.min(...x) - r, Math.min(...y) - .1, Math.min(...z) - r, Math.max(...x) + r, Math.max(...y) + .5, Math.max(...z) + r], true); } // with room for whoever moves one
     });
     // the game
     this.game = new T.DataTexture(new Uint8Array(4), 1, 1); this.game.needsUpdate = true; const s = book.screen;
@@ -224,7 +235,7 @@ export class Stage {
   stand(b, m, up, rough) { const c = this.crowd[b.shape], i = b.i ??= c.all.indexOf(b), a = c.M.array, o = i * 20; for (let k = 0; k < 16; k++) a[o + k] = m.elements[k]; a[o + 16] = up.x; a[o + 17] = up.y; a[o + 18] = up.z; a[o + 19] = rough; c.dirty = true; }
 
   setTier(t) { this.U.uMarch.value = [0, 0, 6, 8, 11, 14][t];
-    this.tier = t; const taps = [4, 6, 8, 12, 16, 24][t], res = [1024, 1024, 1536, 2048, 3072, 4096][t];
+    this.tier = t; const taps = [4, 6, 8, 12, 16, 24][t], res = this.frugal ? 1024 : [1024, 1024, 1536, 2048, 3072, 4096][t];
     this.U.uTaps.value = taps; this.U.uDeep.value = +(t > 3); this.U.uPath.value = [8, 10, 14, 18, 24, 32][t];
     if (this.shadowRes !== res) { this.shadowRes = res; for (const s of ['in', 'out']) { this[`map-${s}`]?.dispose(); const r = this[`map-${s}`] = new T.WebGLRenderTarget(res, res, {type: T.UnsignedByteType, format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false}); r.depthTexture = new T.DepthTexture(res, res, T.FloatType); r.depthTexture.minFilter = r.depthTexture.magFilter = T.NearestFilter; this.side[s].uShadow.value = r.depthTexture; } this.shadowsOld = true; }
   }
@@ -239,7 +250,7 @@ export class Stage {
   remember() { for (const n of Object.values(this.nodes)) n.was.value.copy(n.m); }
 
   // a mirror (one by one) sees the sky as it is, a camera sees it unrolled
-  aim(eye, vp) { const U = this.U; U.uPan.value.x = Math.min(1, 2 / eye.wide); U.uPan.value.y = eye.half === 1 && eye.wide === 1 ? 0 : 1; U.uVP.value.copy(vp); U.uWas.value.copy(eye.was); U.uEye.value.copy(eye.at); for (let i = 0; i < 3; i++) U.uRay.value[i].copy(eye.ray[i]); }
+  aim(eye, vp) { const U = this.U; this.blocks.look(eye); U.uPan.value.x = Math.min(1, 2 / eye.wide); U.uPan.value.y = eye.half === 1 && eye.wide === 1 ? 0 : 1; U.uVP.value.copy(vp); U.uWas.value.copy(eye.was); U.uEye.value.copy(eye.at); for (let i = 0; i < 3; i++) U.uRay.value[i].copy(eye.ray[i]); }
   flush() { for (const c of this.crowd) if (c?.dirty) { c.M.needsUpdate = true; c.dirty = false; } }
   // where no snow lies, what belongs to it is made ready after the page stands
   winter() { const {kinds, meshes} = this.white; if (!meshes.length) return; this.white.meshes = []; return prime(this.renderer, kinds).then(() => { this.scene.add(...meshes); }); }

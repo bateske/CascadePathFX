@@ -36,6 +36,7 @@ export async function lab({root = ROOT, size = [1600, 900], ratio = 1, flags = [
   for (const d of ['Page', 'Runtime', 'Log']) await send(d + '.enable');
   const resize = (w, h, r = 1, mobile = false) => send('Emulation.setDeviceMetricsOverride', {width: w, height: h, deviceScaleFactor: r, mobile});
   await resize(...size, ratio);
+  await send('Emulation.setFocusEmulationEnabled', {enabled: true}); // or the page thinks somebody works elsewhere, and holds back
   return {
     home, said, send, resize, listen(f) { ear = f; },
     async go(url) { const there = new Promise(r => { loaded = r; }); await send('Page.navigate', {url: home + url}); await there; },

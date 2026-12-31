@@ -157,7 +157,7 @@ The game does not know that it stands in a saloon. The page finds the game's jou
 
 ## Loading
 
-A first visit loads about 45 MB on a fast desktop in some 180 files. The loading screen is a small scene with the game's own figures, whose pace follows the load. It runs in a worker and walks evenly whatever happens behind it.
+A first visit loads about 45 MB on a fast desktop in some 180 files. On a slow line (below 20 Mbit a second, measured by what has come so far) the curtain rises after 16 MB: the street stands with coarser scans, and the game says below the doors how far it is. The rest comes later, one thing after the other, and only while nobody would feel it. On a line of 10 Mbit that takes 22 seconds instead of 40. Finer scans arrive at the sharpness of the old ones and then grow clearer in a second and a half. With the browser's data saver on, they do not come at all. The loading screen is a small scene with the game's own figures, whose pace follows the load. It runs in a worker and walks evenly whatever happens behind it.
 
 Behind it the page does everything that would otherwise be felt later:
 
@@ -165,21 +165,33 @@ Behind it the page does everything that would otherwise be felt later:
 2. **Shaders** are compiled in parallel by the browser. The most expensive one, the beer mug, is begun first of all.
 3. **What was built is used once:** the walk through the doors in five steps, snow, the fire, the gold, flying coins and sheets, the dust, the beer. Windows only finishes some shaders at their first use, which can take seconds. The first glass of beer used to stop the page for 3.7 seconds that way; now nothing waits.
 4. **Strings and voices** are made ready.
-5. **The quality is chosen** by timing real frames at the door and at the cabinet.
+5. **The quality is chosen** by a test drawing right at the beginning, and checked by timing real frames at the door and at the cabinet.
 6. **The page is drawn beneath the black,** and the curtain only goes up when forty frames in a row have come in time.
 
 On a desktop computer with a GeForce RTX 4080 this takes about eight to eleven seconds without counting the network. On a later visit the files come from the browser's cache.
 
 ## Keeping the pace
 
-There are eleven steps of quality, from all effects at full resolution down to half of it with a few of them. The page starts with what suited this graphics card last time, or with a guess from its name, and measures the time of every frame. If frames are late it goes down, by up to three steps at once, and it goes up again only after a long quiet spell. Finer scans are never loaded in the middle of a game: a machine that has proved to be faster gets them on its next visit.
+**The start.** Before anything is loaded, the graphics card draws a test picture for a twentieth of a second or so. From that alone the page works out what each of its thirteen steps of quality would cost here, and begins with the finest that fits into a sixtieth of a second. What suited last time is kept, as long as the card is as quick as it was then: a laptop on battery may not be.
+
+**While it runs** the page measures every frame.
+
+- If frames are late, a little less of the picture is truly drawn first, which nobody sees. Only if that is not enough does it go down, straight to the step that will do.
+- It goes up again after a quiet spell, never on the way in, if what the next step would cost fits. Finer scans then come while the game goes on.
+- If the processor is the slow one, sparing the graphics card would not help. Then the page keeps an even thirty pictures a second.
+- Safari tells nothing about the graphics card, so there the page waits for six pictures now and then and times them.
+
+**When there is less to spare** it holds back: thirty pictures a second while somebody works in another window, sixty and a lower step when the battery is below a fifth, sixty when the browser reports a machine under pressure, and never more than about a hundred and twenty.
+
+**What nobody sees is not drawn.** The house is cut into blocks when it is unpacked. Only those before the lens are drawn, and from the street only those that show through the door and the windows. On a slow card that saves up to a quarter of every frame.
 
 `?quality=0` to `?quality=5` holds a level. More words for the address are in [BUILDING.md](../BUILDING.md#the-lifelike-saloon).
 
 ## When something is missing
 
 - **Without WebGL 2, a graphics card or enough speed** a painted saloon opens instead, with the same game and the same controls. `?flat` shows it on purpose. If the graphics card gives up in the middle of a game, the painted room takes over and the game goes on.
-- **On a phone or tablet** the room is a leaner one. It takes about a third of the graphics memory, because phone browsers throw out a page that needs too much. The notebook's pages are laid out when it is opened, and one of the surprises is made ready only once it has been earned.
+- **On a phone or tablet** the room is a leaner one. It takes about a fifth of the graphics memory, because phone browsers throw out a page that needs too much. The notebook's pages are laid out when it is opened, the sky for the next weather comes shortly before it is needed, and one of the surprises is made ready only once it has been earned.
+- **If the phone takes the graphics away** before anybody plays, the page begins once more with less. During a game the painted saloon takes over, and the game goes on.
 - **If the page is thrown out all the same,** the next visit notices. It opens the leanest room there is, and after a second time the painted saloon, for a week on a phone and a day on a computer.
 - **With reduced motion** switched on in your system you stand at the cabinet at once, without the walk. The camera does not sway, paper takes the short way and lightning is faint.
 - **A file that does not come** costs what belongs to it and not the page, wherever that is possible.
@@ -197,8 +209,8 @@ Everything stays in your browser on your device. The page has no account, no coo
 | Postcards, the last sixty | `saloon-cards` |
 | The journey being written along for the next card | `saloon-trip` |
 | The kinds of weather that are still to come before one comes again | `saloon-weather` |
-| The quality step for this graphics card | `saloon-step` |
-| Whether the last visit ended as it should | `saloon-alive` |
+| The quality step for this graphics card | `saloon-step`, on a phone `saloon-step-lean` |
+| Whether the last visit ended as it should | `saloon-health` |
 
 Sources and licences are in [CREDITS.md](../CREDITS.md).
 
