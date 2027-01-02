@@ -52,10 +52,12 @@ float sunray(sampler2D map, Sun s, vec3 p) { if (s.size.w < .5) return 0.; vec4 
 
 // Everything the film needs to know of a point fits one pixel of 128 bits: colour, slope, roughness, shine
 // and movement. (Three pictures at once would be simpler, but Windows then builds every shader a second time.)
-// A phone asks for none of that: it only wants the colour and how far away it is, and less than nothing for a pane, and has them in one picture of half the size.
-export const SEAL = lean ? `vec4 o0, o1, o2; layout(location = 0) out vec4 sealed; void seal() { float z = gl_FragCoord.z > .99999 ? 60. : 1. / gl_FragCoord.w; sealed = vec4(min(o0.rgb, vec3(6e4)), o1.w < 0. ? -z : z); }` : `vec4 o0, o1, o2; layout(location = 0) out highp uvec4 sealed;
+// A phone asks for none of that: it only wants the colour, and whether it is a pane, in a quarter of the room. The colour is squeezed to between nought and one as the
+// eye would do it, so that the mean of a few points at an edge looks like the mean, even where one of them is a lamp. back() undoes it. hem: how much of a point what is cut out by a shader covers (cards.js).
+export const SEAL = lean ? `vec4 o0, o1, o2; float hem = 1.; layout(location = 0) out vec4 sealed; void seal() { vec3 c = clamp(o0.rgb, 0., 6e4); sealed = vec4(sqrt(c / (c + .5)), o1.w < 0. ? 0. : hem); }` : `vec4 o0, o1, o2; layout(location = 0) out highp uvec4 sealed;
 void seal() { uint r = uint(clamp(o1.z, 0., 1.) * 255. + .5), s = o1.w < 0. ? 0u : 1u + uint(sqrt(clamp(o1.w, 0., 1.)) * 254. + .5); vec3 c = min(o0.rgb, vec3(6e4)); sealed = uvec4(packHalf2x16(c.rg), packHalf2x16(vec2(c.b, 0)) & 0xffffu | r << 16 | s << 24, packSnorm2x16(o1.xy), packHalf2x16(o2.xy)); }`;
-export const OPEN = lean ? `uniform highp sampler2D t; vec3 colourOf(vec4 a) { return a.rgb; }` : `uniform highp usampler2D t; vec3 colourOf(uvec4 a) { return vec3(unpackHalf2x16(a.x), unpackHalf2x16(a.y).x); }`;
+export const BACK = lean ? `vec3 back(vec3 c) { c *= c; return .5 * c / max(1. - c, .001); }` : `vec3 back(vec3 c) { return c; }`;
+export const OPEN = lean ? `uniform highp sampler2D t; ${BACK} vec3 colourOf(vec4 a) { return back(a.rgb); }` : `uniform highp usampler2D t; vec3 colourOf(uvec4 a) { return vec3(unpackHalf2x16(a.x), unpackHalf2x16(a.y).x); }`;
 
 // Lying snow. aD: how much of it there is at this point when all of it is there (stage.js)
 export const LYING = `#ifdef PACKED

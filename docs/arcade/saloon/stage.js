@@ -50,8 +50,8 @@ export function patient(R, asks, note = () => {}) {
 }
 // one pixel of 128 bits for all that is known of a point, and its depth
 export function sealed(w, h, depth) { const t = target(w, h, {type: T.UnsignedIntType, format: T.RGBAIntegerFormat, internalFormat: 'RGBA32UI', minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: true}); t.depthTexture = depth; return t; }
-// the same for a phone: colour and distance as they are
-export function open(w, h, depth) { const t = target(w, h, {depthBuffer: true}); t.depthTexture = depth; return t; }
+// the same for a phone: ten bits for a colour. many: so many points of an edge for one of the picture
+export function open(w, h, depth, many = 0) { const t = target(w, h, {type: 'UNSIGNED_INT_2_10_10_10_REV', internalFormat: 'RGB10_A2', depthBuffer: true, samples: many}); t.depthTexture = depth; return t; }
 export const target = (w, h, o = {}) => new T.WebGLRenderTarget(w, h, {type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false, ...o});
 
 export class Eye { // a camera that remembers where it was
@@ -315,7 +315,7 @@ export class Stage {
   // What a mirror in the middle of the room, or of the street, would see.
   capture(which) { for (const _ of this.capturing(which, true)); }
   *capturing(which, now) {
-    const R = this.renderer, N = this.frugal ? Math.max(128, this.frugal.mirror) : this.tier > 2 ? 512 : 256, U = this.U; if (this.booth?.N !== N) { const b = this.booth; if (b) { b.raw.dispose(); b.flat.dispose(); b.far.dispose(); } const far = new T.DepthTexture(N, N, T.FloatType); far.minFilter = far.magFilter = T.NearestFilter; this.booth = {N, far, flat: this.frugal ? open(N, N, far) : sealed(N, N, far), raw: new T.WebGLCubeRenderTarget(N, {type: T.HalfFloatType, generateMipmaps: false, minFilter: T.LinearMipmapLinearFilter, depthBuffer: true})}; } /* kept for the next time */ const {raw, flat, far} = this.booth; raw.texture.generateMipmaps = false;
+    const R = this.renderer, N = this.frugal ? Math.max(128, this.frugal.mirror) : this.tier > 2 ? 512 : 256, U = this.U; if (this.booth?.N !== N) { const b = this.booth; if (b) { b.raw.dispose(); b.flat.dispose(); b.far.dispose(); } const far = new T.DepthTexture(N, N, T.FloatType); far.minFilter = far.magFilter = T.NearestFilter; this.booth = {N, far, flat: this.frugal ? open(N, N, far) : sealed(N, N, far), raw: new T.WebGLCubeRenderTarget(N, {...this.frugal ? {type: T.UnsignedInt101111Type, format: T.RGBFormat} : {type: T.HalfFloatType}, generateMipmaps: false, minFilter: T.LinearMipmapLinearFilter, depthBuffer: true})}; } /* kept for the next time */ const {raw, flat, far} = this.booth; raw.texture.generateMipmaps = false;
     const F = [[[1, 0, 0], [0, -1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [0, 0, 1]], [[0, -1, 0], [0, 0, -1]], [[0, 0, 1], [0, -1, 0]], [[0, 0, -1], [0, -1, 0]]], eye = new Eye(), jit = new V4();
     if (!this.dark) { this.dark = new T.WebGLCubeRenderTarget(1, {type: T.HalfFloatType}); } for (const s of ['in', 'out']) if (!this.side[s].uEnv.value) this.side[s].uEnv.value = this.dark.texture;
     const face = this.face ||= shader(FACE_OF, {t: {value: null}, d: {value: null}}, {depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth});

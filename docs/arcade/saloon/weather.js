@@ -2,6 +2,7 @@
 // on the wet boards, rain, snow, sand, and the dust of the room.
 import * as T from './vendor/three.js';
 import {COMMON, SHADOW} from './glsl.js';
+import {lean} from './phones.js';
 import {shader, pass, target} from './stage.js';
 import {Fire, SOURCES as FIRE} from './fire.js';
 import {Water, SOURCES as GLASS} from './glass.js';
@@ -90,7 +91,7 @@ void main() {
 const BIT = `${COMMON} in vec2 at; in vec4 tint; in float deep; flat in float sort; layout(location = 0) out vec4 o; uniform sampler2D tLow, tNormal; uniform vec2 uOut;
 void main() { float z = textureLod(tLow, gl_FragCoord.xy / uOut, 0.).x, a = tint.a * sat((z - deep) * 60.); if (a < .002) discard; float l = length(at);
 #if KIND > 5
-  a = textureLod(tNormal, gl_FragCoord.xy / uOut, 0.).w < -.5 && abs(z - deep) < .25 ? tint.a : 0.; // on the panes only
+  a = textureLod(tNormal, gl_FragCoord.xy / uOut, 0.).w < ${lean ? '.5' : '-.5'} && abs(z - deep) < .25 ? tint.a : 0.; // on the panes only
 #endif
 #if KIND == 0 || KIND == 5 || KIND == 6
   a *= smoothstep(1., .2, abs(at.x)) * smoothstep(1., .6, abs(at.y));

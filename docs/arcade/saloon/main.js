@@ -60,8 +60,9 @@ if (lean) for (const [n, scale] of [[7, 1], [8, 1], [9, 1], [10, .85], [11, .7],
 
 // What a step costs on a card that needs 2.75 ms for the test drawing: so much for the room itself, so much for a million points that are drawn, and
 // four for a million that are shown. Taken from an Intel UHD 770; an RTX 4080, fifty times as fast, keeps to it within a tenth. GOAL leaves a frame of a sixtieth four thousandths to spare.
-const ROOMS = [5.2, 5.5, 7, 8.8, 14, 16], POINTS = [16, 18.3, 21, 23, 25, 26], GOAL = 12.4;
-const costs = (n, score, k = 1, of = STEPS[n]) => { const r = Math.min(devicePixelRatio || 1, 2.5), {tier, scale, most} = of, out = Math.min(innerWidth * r * innerHeight * r, most) / 1e6; return .7 + score / 2.75 * (ROOMS[tier] + POINTS[tier] * out * (scale * k) ** 2 + 4 * out); };
+// A phone's picture goes through far less, but every one of its points is looked at twice at the edges.
+const ROOMS = lean ? [.8, .8, .8] : [5.2, 5.5, 7, 8.8, 14, 16], POINTS = lean ? [21, 21, 21] : [16, 18.3, 21, 23, 25, 26], SHOWN = lean ? 2 : 4, GOAL = 12.4;
+const costs = (n, score, k = 1, of = STEPS[n]) => { const r = Math.min(devicePixelRatio || 1, 2.5), {tier, scale, most} = of, out = Math.min(innerWidth * r * innerHeight * r, most) / 1e6; return .7 + score / 2.75 * (ROOMS[tier] + POINTS[tier] * out * (scale * k) ** 2 + SHOWN * out); };
 const suits = (score, best) => { for (let n = best; n < STEPS.length - 1; n++) if (costs(n, score) <= GOAL) return n; return STEPS.length - 2; };
 
 // What the solved wind in the street costs on that same card, by how fine it is (gale.js). It gets what the picture leaves over, never the other way round
@@ -81,7 +82,7 @@ async function open() {
   note(`${card}, pictures to ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}, timer ${!!gl.getExtension('EXT_disjoint_timer_query_webgl2')}`);
 
   // ---- where to begin: what was right last time, or a guess from the card's name
-  const KEY = lean ? 'saloon-step-lean' : 'saloon-step', fixed = Q.has('quality') ? Math.max(0, Math.min(STEPS.length - 1, STEPS.findIndex(s => s.tier === +Q.get('quality')))) : -1;
+  const KEY = lean ? 'saloon-step-lean-2' : 'saloon-step', fixed = Q.has('quality') ? Math.max(0, Math.min(STEPS.length - 1, STEPS.findIndex(s => s.tier === +Q.get('quality')))) : -1;
   const best = !lean ? 0 : fell ? 9 : size.best; // the finest step a phone may have
   const guess = lean ? best + 1 : /RTX|RX (6|7|9)\d\d\d|M\d (Pro|Max|Ultra)|Arc/i.test(card) ? 0 : /GTX 1[06]|GTX 9|RX \d|Apple M|Apple GPU|Radeon Pro/i.test(card) ? 3 : /Iris|Adreno.*7|Vega|Radeon/i.test(card) ? 5 : touch.matches ? 6 : 6;
   // the card's name is only asked if the test drawing says nothing. What was right last time counts as long as the card is still as quick as it was then: on battery it may not be

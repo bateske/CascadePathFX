@@ -1,6 +1,6 @@
 // The things that are not made of boards: window panes, bottles, lamp glass, flames, the game's
 // picture, the sky, and the shadows of everything.
-import {COMMON, SEAL, PANES, LYING, PACKING} from './glsl.js';
+import {COMMON, SEAL, BACK, PANES, LYING, PACKING} from './glsl.js';
 import {BOX, SAMPLE} from './fire.js';
 import {FROST} from './frost.js';
 import {MIST} from './mist.js';
@@ -141,10 +141,10 @@ void main() { vL = aP.xyz * uBox.w + uBox.xyz; vec4 w = modelMatrix * vec4(vL, 1
 // Clear polycarbonate is seen by what it does to the light: it mirrors the window, it bends what lies behind it, red a
 // little less than blue, and every wall of it is a bright line beside a dark one. First come all its walls, one behind the
 // other, then the face that is nearest.
-const plastic = walls => `${COMMON}${PANES} layout(location = 0) out vec4 o0; in vec3 vP, vN, vL; uniform samplerCube uEnv; uniform sampler2D tBehind; uniform mat4 modelMatrix, uVP; uniform vec3 uEye, uRoomA, uRoomB, uProbe; uniform float uEnvGain, uLift; uniform vec2 uHeld;
+const plastic = walls => `${COMMON}${PANES}${BACK} layout(location = 0) out vec4 o0; in vec3 vP, vN, vL; uniform samplerCube uEnv; uniform sampler2D tBehind; uniform mat4 modelMatrix, uVP; uniform vec3 uEye, uRoomA, uRoomB, uProbe; uniform float uEnvGain, uLift; uniform vec2 uHeld;
 void main() { vec3 v = normalize(uEye - vP), n = normalize(vN); if (!gl_FrontFacing) n = -n; float nv = sat(dot(n, v)), fr = .051 + .949 * pow(1. - nv, 5.), by = uHeld.x * uHeld.y, bend_ = sat(length(fwidth(n))); vec3 r = reflect(-v, n), a = (uRoomB - vP) / r, b = (uRoomA - vP) / r, m = max(a, b), q = vP + r * max(min(m.x, min(m.y, m.z)), .01) - uProbe, soft = textureLod(uEnv, n, 5.).rgb * uEnvGain;
   ${walls ? `float rim = pow(1. - nv, 2.4); vec3 c = (soft * .8 + by * DAY * (.20 + .8 * sat(dot(n, HELDBY)))) * rim * 1.5 + by * DAY * panes(r) * fr * 3.; o0 = vec4(c * uLift, .42 * rim * mix(.5, 1., uHeld.x));` : `vec3 t = refract(-v, n, 1. / 1.585), z = modelMatrix[2].xyz; float deep = clamp((vL.z - .0062) / max(-dot(t, z), .25), 0., .011); vec2 here = gl_FragCoord.xy / vec2(textureSize(tBehind, 0)); vec4 at = uVP * vec4(vP + t * deep, 1.); vec2 off = at.xy / at.w * .5 + .5 - here;
-  off *= smoothstep(.04, .30, nv); float k = smoothstep(.0004, .003, length(off)); vec3 bent = vec3(textureLod(tBehind, here + off * .965, 0.).r, textureLod(tBehind, here + off, 0.).g, textureLod(tBehind, here + off * 1.035, 0.).b);
+  off *= smoothstep(.04, .30, nv); float k = smoothstep(.0004, .003, length(off)); vec3 bent = back(vec3(textureLod(tBehind, here + off * .965, 0.).r, textureLod(tBehind, here + off, 0.).g, textureLod(tBehind, here + off * 1.035, 0.).b));
   vec3 s = textureLod(uEnv, q, .6 + 3. * bend_).rgb * uEnvGain * fr + soft * (.02 + .10 * pow(1. - nv, 2.)); s += by * DAY * (panes(r) * fr * 13. + .010 + .030 * pow(sat(dot(r, HELDBY)), 3.) + .10 * pow(1. - nv, 2.5)); s *= mix(.45, 1., uHeld.x); o0 = vec4(bent * .96 * k * (1. - fr) + s * uLift, mix(sat(.03 + fr * .8), 1., k));`} }`;
 export const CASE_WALLS = plastic(true), CASE_FACE = plastic(false);
 

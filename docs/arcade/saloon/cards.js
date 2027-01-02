@@ -5,6 +5,7 @@
 import * as T from './vendor/three.js';
 import {get, store} from './larder.js';
 import {ROOMLIGHT, light, solid, AIRY, put} from './props.js';
+import {lean} from './phones.js';
 import {write, dice} from './postcard.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), M = () => new T.Matrix4(), Q = () => new T.Quaternion(), E = (x, y, z) => new T.Euler(x, y, z), sat = x => Math.max(0, Math.min(1, x)), ease = x => { x = sat(x); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
@@ -28,7 +29,7 @@ const vec2 C = vec2(14., 9.);
 float shade(vec2 u, vec4 o) { if (o.w <= 0.) return 0.; vec2 q = (u - .5) * C - o.xy; float c = cos(o.z), s = sin(o.z); q = abs(vec2(c * q.x + s * q.y, c * q.y - s * q.x)) - C * .5; return .50 * exp(-length(max(q, 0.)) / o.w); } // in centimetres
 void main() {
   vec2 u = vU, m = (u - .5) * C; float worn = uAge.x, own = uAge.y * 17.3, side = vSide; vec2 s = m + own;
-  vec2 c = abs(m) - C * .5 + uAge.w; float out_ = length(max(c, 0.)) + min(max(c.x, c.y), 0.) - uAge.w, rag = vnoise(s * 6.); if (abs(side) > .5 && out_ + worn * .022 * rag > 0.) discard;
+  vec2 c = abs(m) - C * .5 + uAge.w; float out_ = length(max(c, 0.)) + min(max(c.x, c.y), 0.) - uAge.w, rag = vnoise(s * 6.); ${lean ? 'if (abs(side) > .5) { float e = out_ + worn * .022 * rag; hem = clamp(.5 - e / fwidth(e), 0., 1.); if (hem <= 0.) discard; }' : 'if (abs(side) > .5 && out_ + worn * .022 * rag > 0.) discard;'}
   vec3 n = normalize(vN), v = normalize(uEye - vP), g = n; float rim = max(0., -out_);
   // Card: it came off the same pile everywhere. What was carried for months has gone darker, and most so where hands were
   vec2 z = s + (vec2(fbm(s * 2.3), fbm(s * 2.3 + 31.)) - .47) * 1.1; float cloud = fbm(z * .42), fine = vnoise(s * vec2(61., 17.)) * .5 + vnoise(s * vec2(15., 71.)) * .5, fox = smoothstep(.79, .93, vnoise(z * 1.1 + 7.)) * .5 + smoothstep(.83, .95, vnoise(z * 2.7 + 3.)) * .5; // nothing on it has a straight side
@@ -43,7 +44,7 @@ void main() {
   vec3 L = mix(lightAt(vP, n, .04), textureLod(uEnv, n, 5.).rgb * uEnvGain * uTone.x + uLampC * uTone.y * (max(0., dot(n, normalize(vec3(-.42, .72, .55)))) * .82 + .18), uAge.z); L = mix(L, vec3(lum(L)) * vec3(1.14, 1.0, .80), .42 * uAge.z) * mix(1., 1.50, uAge.z); float over = 0.; // whoever looks at a card for a while sees its colours by lamplight too
   ${many ? 'over = side > .5 ? shade(u, vOver) : 0.; L *= mix(.72, 1., smoothstep(-4.4, -2., m.y));' : 'if (side > 0.) for (int i = 0; i < 4; i++) over = max(over, shade(u, uOver[i]));'}
   finish(al * L * (1. - over) * uTone.z, n, .62, .16, vNow, vOld); }`;
-const FRAGMENT = stock(false), STACKED = stock(true);
+const FRAGMENT = stock(false), STACKED = stock(true), PAPER = {side: T.DoubleSide, alphaToCoverage: lean}; // on a phone the worn edge is smoothed by how much of a point it covers
 // the shade they throw on the wood behind them
 const SHADE_VERTEX = `precision highp float; in vec3 position; uniform mat4 modelMatrix, uVP; out vec2 at; void main() { at = position.xy * 2.; vec4 w = uVP * modelMatrix * vec4(position.xy * vec2(${(W * 1.16).toFixed(4)}, ${(H * 1.14).toFixed(4)}) + vec2(.0025, -.003), -.0009, 1.); w.z -= .00001 * w.w; gl_Position = w; }`;
 const SHADE_FRAGMENT = `precision highp float; layout(location = 0) out vec4 o0; in vec2 at; uniform float uDark; void main() { vec2 d = smoothstep(vec2(1.), vec2(.80), abs(at)); o0 = vec4(0., 0., 0., .42 * d.x * d.y * uDark); }`;
@@ -71,7 +72,7 @@ export class Cards {
     this.nest = tips.piano.clone().multiply(M().makeTranslation(-.425, .879 * 1.1 + H / 2 * Math.cos(LEAN) + .0052, .3945 + H / 2 * Math.sin(LEAN) + .0012)).multiply(M().makeRotationX(-LEAN)); this.unnest = this.nest.clone().invert(); this.F = this.nest.clone(); this.shape = plate();
     // for whoever throws coins about: here is something for them to bounce off, if they have room for a second pile
     this.body = {to: this.unnest, from: this.nest, out: [3, 5], lo: V(-W / 2, -H / 2, -.03), hi: V(W / 2, H / 2, .005), many: () => this.fan.k || !this.lying.length ? 0 : this.lying.length};
-    this.own = light(S); this.tone = {value: new T.Vector4(.9, .33, 1, 0)}; this.below = put(S, S.scene, new T.BufferGeometry(), solid(STACK, STACKED, {...this.own, uAt: {value: this.nest}, uTone: this.tone}, {side: T.DoubleSide})); this.below.visible = false; { const p = new T.PlaneGeometry(1, 1); p.deleteAttribute('uv'); p.deleteAttribute('normal'); this.shade = put(S, S.late, p, solid(SHADE_VERTEX, SHADE_FRAGMENT, {...this.own, uDark: {value: 1}}, AIRY), 0); this.shade.visible = false; this.shade.matrix.copy(this.nest); this.shade.matrixWorld.copy(this.nest); }
+    this.own = light(S); this.tone = {value: new T.Vector4(.9, .33, 1, 0)}; this.below = put(S, S.scene, new T.BufferGeometry(), solid(STACK, STACKED, {...this.own, uAt: {value: this.nest}, uTone: this.tone}, PAPER)); this.below.visible = false; { const p = new T.PlaneGeometry(1, 1); p.deleteAttribute('uv'); p.deleteAttribute('normal'); this.shade = put(S, S.late, p, solid(SHADE_VERTEX, SHADE_FRAGMENT, {...this.own, uDark: {value: 1}}, AIRY), 0); this.shade.visible = false; this.shade.matrix.copy(this.nest); this.shade.matrixWorld.copy(this.nest); }
     let old = []; try { old = JSON.parse(localStorage.getItem(KEEP)) || []; } catch {} this.book = (Array.isArray(old) ? old : []).map(sift).filter(Boolean).slice(-MOST);
     this.ready = (this.book.length ? this.fetch() : Promise.resolve()).then(() => { for (const r of this.book) this.make(r); this.awake = true; }).catch(() => {});
   }
@@ -87,7 +88,7 @@ export class Cards {
   front(place) { let p = this.large.get(place); if (p) { this.large.delete(place); this.large.set(place, p); return p; } p = {tex: null}; p.come = this.picture(`cards/${place}.webp`).then(t => { p.tex = t; }, () => { this.large.delete(place); }); this.large.set(place, p); for (const [k, q] of this.large) if (this.large.size > (this.S.frugal ? 1 : 3) && q.tex && k !== this.up?.r.place && k !== place) { this.large.delete(k); for (const a of this.all) if (a.r.place === k) { a.own.uFront.value = this.none; a.own.uShow.value.x = 0; } q.tex.dispose(); q.tex.source.data.close?.(); } return p; }
   make(r) {
     const R = dice(r.seed + 11), n = PLACES.indexOf(r.place), age = .10 + .90 * r.wear, own = {uFront: {value: this.none}, uBack: {value: this.none}, uSmall: {value: this.small || this.none}, uAge: {value: new T.Vector4(age, 1 + R() * 40, 0, 0)}, uCell: {value: new T.Vector4(n % 2 / 2, (n / 2 | 0) / 5, .5, .2)}, uOver: {value: [0, 0, 0, 0].map(() => new T.Vector4(0, 0, 0, 0))}, uShow: {value: V(0, 0, 0)}, uTone: {value: new T.Vector4(.9, .33, 1, 0)}, uBend: {value: new T.Vector4(0, 0, 0, 0)}, uBent: {value: new T.Vector4(0, 0, 0, 0)}, uMoved: {value: M()}, uNear: {value: 0}}; own.uAge.value.w = .05 + .13 * age; own.uBend.value.w = own.uBent.value.w = own.uAge.value.w / 100;
-    const w = (R() * 2 - 1) * .030, a = {r, own, skew: [(R() * 2 - 1) * .0036, Math.abs(w) * W * .5, w], loose: [(R() * 2 - 1) * .035, (R() * 2 - 1) * .05, (R() * 2 - 1) * .045], x: 0, y: 0, z: 0, w: 0, lift: 0, turn: 0, turned: 0, mode: '', t: 0, s: 0, pan: 0, c: V(), q: Q(), mesh: put(this.S, this.S.scene, this.shape, solid(VERTEX, FRAGMENT, {...this.own, ...own}, {side: T.DoubleSide}))}; a.mesh.visible = false; this.all.push(a); return a;
+    const w = (R() * 2 - 1) * .030, a = {r, own, skew: [(R() * 2 - 1) * .0036, Math.abs(w) * W * .5, w], loose: [(R() * 2 - 1) * .035, (R() * 2 - 1) * .05, (R() * 2 - 1) * .045], x: 0, y: 0, z: 0, w: 0, lift: 0, turn: 0, turned: 0, mode: '', t: 0, s: 0, pan: 0, c: V(), q: Q(), mesh: put(this.S, this.S.scene, this.shape, solid(VERTEX, FRAGMENT, {...this.own, ...own}, PAPER))}; a.mesh.visible = false; this.all.push(a); return a;
   }
   home(a, i = this.all.indexOf(a)) { const [x, y, w] = a.skew; return this.nest.clone().multiply(M().makeTranslation(x, y, i * THICK)).multiply(M().makeRotationZ(w)); }
 
