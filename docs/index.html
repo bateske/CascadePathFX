@@ -18,14 +18,16 @@
   <link rel="preload" href="arcade/CascadeWood.woff?v=1.1.1" as="font" type="font/woff" crossorigin>
   <link rel="stylesheet" href="arcade/saloon.css?v=1.2.1">
   <script>
+    // Phones and tablets get a leaner saloon (saloon/phones.js), and ask for its files from the start.
+    window.phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
     // The real saloon needs WebGL 2. Without it, or with ?flat, the painted one opens as before.
     if (window.WebGL2RenderingContext && 'noModule' in document.createElement('script') && !/[?&]flat\b/.test(location.search)) document.documentElement.classList.add('deep');
     // Everything the building begins with is sent for at once, not when the script before it has been read (larder.js).
     if (document.documentElement.classList.contains('deep')) {
-      for (const n of 'main pace blocks stage film weather gale days trail sound steps beasts weed touch dust burn glove larder glsl pieces fire glass mist frost geometry paper strings encore songs tips props crowd sheets engraver cards postcard jubilee trip duet applause beer mug brew notebook leaf ribbon room oracle puff pack slide pour stupor ember vendor/three vendor/meshopt'.split(' ')) {
-        const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'arcade/saloon/' + n + '.js' + (n === 'main' ? '?v=1.2.1' : ''); document.head.append(l);
+      for (const n of 'main pace blocks stage film weather gale days trail sound steps beasts weed touch dust burn glove larder glsl pieces fire glass mist frost geometry paper strings encore songs tips props crowd sheets engraver cards postcard jubilee trip duet applause beer mug brew notebook leaf ribbon room oracle puff pack slide pour stupor ember phones vendor/three vendor/meshopt'.split(' ')) {
+        const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'arcade/saloon/' + n + '.js' + (n === 'main' ? '?v=1.2.2' : ''); document.head.append(l);
       }
-      window.larder = {}; for (const n of ['scene.json', 'scene.bin', 'light/light.json', 'light/corners.bin']) (window.larder[n] = fetch('arcade/saloon/' + n).then(r => { if (!r.ok) throw new Error(n); return r.blob(); })).catch(() => {});
+      window.larder = {}; const lite = window.phone || /[?&]lean\b/.test(location.search) ? 'lite/' : ''; for (const n of ['scene.json', 'scene.bin', 'light/light.json', 'light/corners.bin'].map(n => lite + n)) (window.larder[n] = fetch('arcade/saloon/' + n).then(r => { if (!r.ok) throw new Error(n); return r.blob(); })).catch(() => {});
     }
   </script>
 </head>
@@ -80,7 +82,7 @@
       </picture>
       <div class="screen">
         <script src="arcade/saloon.js?v=1.2.1" onerror="credit.textContent='The page did not arrive whole. Reload it to try again.'"></script>
-        <iframe id="player" title="Cascade Path FX, running in the Ardens emulator" src="arcade/player.html?v=1.2.1" allow="autoplay" tabindex="-1"></iframe>
+        <iframe id="player" title="Cascade Path FX, running in the Ardens emulator" src="arcade/player.html?v=1.2.2" allow="autoplay" tabindex="-1"></iframe>
       </div>
       <div class="deck">
         <div id="stick" role="img" aria-label="Stick. Drag it to choose, steer and aim, or use the arrow keys."></div>
@@ -126,6 +128,6 @@
     <button id="back" autofocus>Back</button>
   </dialog>
   <button id="home" type="button">Back to the game</button>
-  <script type="module" src="arcade/saloon/main.js?v=1.2.1" onerror="document.documentElement.classList.remove('deep'); window.road?.end()"></script>
+  <script type="module" src="arcade/saloon/main.js?v=1.2.2" onerror="document.documentElement.classList.remove('deep'); window.road?.end()"></script>
 </body>
 </html>

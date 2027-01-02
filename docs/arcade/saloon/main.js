@@ -25,23 +25,27 @@ import {sources as brewing, large as tracing} from './mug.js';
 import {Beer, sources as pouring} from './beer.js';
 import {Stupor, ENOUGH} from './stupor.js';
 import {Ember} from './ember.js';
+import {SIZES, TOP, small, arrive, less, leave} from './phones.js';
+import {thrifty} from './larder.js';
 
 const root = document.documentElement, body = document.body, id = n => document.getElementById(n), Q = new URLSearchParams(location.search), V = (x, y, z) => new T.Vector3(x, y, z);
 const calm = matchMedia('(prefers-reduced-motion: reduce)'), touch = matchMedia('(hover: none) and (pointer: coarse)');
 const mix = (a, b, k) => a + (b - a) * k, sat = x => Math.max(0, Math.min(1, x)), ease = x => { x = sat(x); return x * x * x * (x * (x * 6 - 15) + 10); };
 let renderer = null;
-const giveUp = why => { if (dead) return; console.info('The painted saloon it is:', why); dead = true; note('painted: ' + why); if (lean && /away|slow/.test(why)) fell = Math.min(2, fell + 1); alive(false); if (root.classList.contains('down')) { if (body.classList.contains('playing')) window.cabinet.night(); window.cabinet.morning(); } root.classList.remove('deep', 'shown', 'down', 'closeup', 'reading', 'looking', 'there'); body.style.cursor = ''; film?.remove(); if (renderer) setTimeout(() => { renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); /* the card gets its room back */ window.cabinet.notebook = null; window.cabinet.through(null); id('guide').classList.remove('bound'); told('room', 1); told('warm', 1); road?.gone.then(() => road.lift()); document.getElementById('glove')?.remove(); body.classList.remove('gloved'); ears?.mute(true); window.cabinet.room(body.classList.contains('playing') ? 1 : 0); };
+const giveUp = why => { if (dead) return; console.info('The painted saloon it is:', why); dead = true; note('painted: ' + why); if (lean && /away|slow/.test(why)) worse(); alive(false); if (root.classList.contains('down')) { if (body.classList.contains('playing')) window.cabinet.night(); window.cabinet.morning(); } root.classList.remove('deep', 'shown', 'down', 'closeup', 'reading', 'looking', 'there'); body.style.cursor = ''; film?.remove(); if (renderer) setTimeout(() => { renderer.dispose(); if (!renderer.getContext().isContextLost()) renderer.forceContextLoss(); }); /* the card gets its room back */ window.cabinet.notebook = null; window.cabinet.through(null); id('guide').classList.remove('bound'); told('room', 1); told('warm', 1); road?.gone.then(() => road.lift()); document.getElementById('glove')?.remove(); body.classList.remove('gloved'); ears?.mute(true); window.cabinet.room(body.classList.contains('playing') ? 1 : 0); };
 let dead = false, film = id('film'), ears = null; const road = window.road, told = (what, share) => road?.part(what, share);
-// Phones and tablets are quick, but a page that takes too much room is thrown out by them without a word. They get a lean saloon
-const agent = navigator.userAgent, phone = /iPhone|iPad|iPod|Android/i.test(agent) || /Macintosh/.test(agent) && navigator.maxTouchPoints > 1;
-// and if a visit ends without a goodbye while somebody is looking, the next one takes less: first the leanest there is, then the painted saloon.
-const ALIVE = 'saloon-health', DAY = 864e5; let fell = 0; try { const a = JSON.parse(localStorage.getItem(ALIVE)), ago = Date.now() - a?.at; if (a) fell = a.on && (phone || ago < 9e4) ? Math.min(2, a.fell + 1) : ago < (phone ? 7 : 1) * DAY ? a.fell : 0; } catch {}
-if (Q.has('quality') || Q.has('force')) fell = 0;
-const lean = phone || fell > 0 || Q.has('lean'), alive = on => { try { localStorage.setItem(ALIVE, JSON.stringify({at: Date.now(), on, fell})); } catch {} };
+// Phones and tablets are quick, but a page that takes too much room is thrown out by them without a word. They get a lean saloon, in a size they can bear (phones.js)
+const phone = window.phone;
+// and if a visit ends without a goodbye while somebody is looking, the next one takes less: one size down, in the end the painted saloon.
+// Before everything heavy the page writes down what it is about to do. So the next visit knows where the last one came to its end, and ?why says it
+const ALIVE = 'saloon-health'; let health = arrive(null, Date.now(), phone), stage = '', up = 0; if (!Q.has('quality') && !Q.has('force')) try { health = arrive(JSON.parse(localStorage.getItem(ALIVE)), Date.now(), phone); } catch {}
+const wish = Q.has('lean') ? Math.max(0, SIZES.findIndex(s => s.name === (Q.get('lean') || 'small'))) : -1, size = SIZES[wish < 0 ? health.size : wish], lean = !!size; let fell = wish < 0 ? health.fell : 0; if (lean) thrifty(small(size));
+const alive = on => { if (wish < 0) try { localStorage.setItem(ALIVE, JSON.stringify(leave(health, Date.now(), on, stage))); } catch {} }, worse = () => { if (wish < 0) { health = less(health, Date.now()); fell = health.fell; } };
 // ?why writes on the page what the saloon did and why, for a phone has no console. It outlives a reload.
 const notes = Q.has('why') ? document.body.appendChild(document.createElement('pre')) : null, note = what => { if (!notes) return; const line = `${(performance.now() / 1000).toFixed(1)} ${what}`; let all = ''; try { all = (sessionStorage.getItem('saloon-why') || '') + line + '\n'; sessionStorage.setItem('saloon-why', all); } catch { all = notes.textContent + line + '\n'; } notes.textContent = all.split('\n').slice(-26).join('\n'); };
-if (notes) { notes.style.cssText = 'position:fixed;left:0;bottom:0;margin:0;padding:6px;max-width:100%;box-sizing:border-box;white-space:pre-wrap;font:10px/1.3 monospace;color:#fff;background:#000b;z-index:99999;pointer-events:none'; note(`-- visit: ${phone ? 'phone' : 'computer'}${lean ? ', lean' : ''}, fell ${fell}, ${innerWidth}x${innerHeight}@${devicePixelRatio}`); addEventListener('error', e => note('error ' + e.message)); addEventListener('unhandledrejection', e => note('error ' + (e.reason?.message || e.reason))); }
-if (root.classList.contains('deep')) { const here = () => alive(!dead && !document.hidden); here(); setInterval(() => { if (!dead && !document.hidden) here(); }, 5000); document.addEventListener('visibilitychange', here); addEventListener('pagehide', () => alive(false)); addEventListener('pageshow', here); }
+if (notes) { notes.style.cssText = 'position:fixed;left:0;bottom:0;margin:0;padding:6px;max-width:100%;box-sizing:border-box;white-space:pre-wrap;font:10px/1.3 monospace;color:#fff;background:#000b;z-index:99999;pointer-events:none'; note(`-- visit: ${phone ? 'phone' : 'computer'}${lean ? ', the ' + size.name + ' saloon' : ''}, fell ${fell}${health.ended ? `, the last one ended at: ${health.ended}` : ''}, ${innerWidth}x${innerHeight}@${devicePixelRatio}`); addEventListener('error', e => note('error ' + e.message)); addEventListener('unhandledrejection', e => note('error ' + (e.reason?.message || e.reason))); }
+const reach = what => { stage = what; if (lean) alive(!dead && !document.hidden); note(what); };
+if (root.classList.contains('deep')) { const here = () => alive(!dead && !document.hidden); here(); setInterval(() => { if (dead || document.hidden) return; if (up) up += 5; here(); }, 5000); document.addEventListener('visibilitychange', here); addEventListener('pagehide', () => alive(false)); addEventListener('pageshow', here); }
 
 // What each step costs less. Scale is how much of the picture is truly drawn; the rest is gathered over time.
 const STEPS = [
@@ -51,12 +55,12 @@ const STEPS = [
 ];
 
 // A phone keeps one size of picture through all its steps: new ones for every change would need room for both. Only what is truly drawn changes
-if (lean) for (const [n, scale] of [[7, .65], [8, .62], [9, .52], [10, .45], [11, .4], [12, .35]]) Object.assign(STEPS[n], {scale, most: fell ? .9e6 : 1.3e6});
+if (lean) for (const [n, scale] of [[7, .65], [8, .62], [9, .52], [10, .45], [11, .4], [12, .35]]) Object.assign(STEPS[n], {scale, most: size.most * (fell ? .8 : 1)});
 
 // What a step costs on a card that needs 2.75 ms for the test drawing: so much for the room itself, so much for a million points that are drawn, and
 // four for a million that are shown. Taken from an Intel UHD 770; an RTX 4080, fifty times as fast, keeps to it within a tenth. GOAL leaves a frame of a sixtieth four thousandths to spare.
 const ROOMS = [5.2, 5.5, 7, 8.8, 14, 16], POINTS = [16, 18.3, 21, 23, 25, 26], GOAL = 12.4;
-const costs = (n, score, k = 1) => { const r = Math.min(devicePixelRatio || 1, 2.5), {tier, scale, most} = STEPS[n], out = Math.min(innerWidth * r * innerHeight * r, most) / 1e6; return .7 + score / 2.75 * (ROOMS[tier] + POINTS[tier] * out * (scale * k) ** 2 + 4 * out); };
+const costs = (n, score, k = 1, of = STEPS[n]) => { const r = Math.min(devicePixelRatio || 1, 2.5), {tier, scale, most} = of, out = Math.min(innerWidth * r * innerHeight * r, most) / 1e6; return .7 + score / 2.75 * (ROOMS[tier] + POINTS[tier] * out * (scale * k) ** 2 + 4 * out); };
 const suits = (score, best) => { for (let n = best; n < STEPS.length - 1; n++) if (costs(n, score) <= GOAL) return n; return STEPS.length - 2; };
 
 // What the solved wind in the street costs on that same card, by how fine it is (gale.js). It gets what the picture leaves over, never the other way round
@@ -70,27 +74,27 @@ async function open() {
   if (!gl.getExtension('EXT_color_buffer_float') || !gl.getExtension('OES_texture_float_linear') && !gl.getExtension('EXT_color_buffer_half_float') || gl.getParameter(gl.MAX_COLOR_ATTACHMENTS) < 4) return giveUp('no float pictures');
   if (/swiftshader|llvmpipe|software|basic render/i.test(card) && !Q.has('force')) return giveUp(card);
   R.autoClear = false; R.outputColorSpace = T.LinearSRGBColorSpace; R.debug.checkShaderErrors = Q.has('debug'); film.addEventListener('webglcontextlost', e => { e.preventDefault(); if (dead) return;
-    // a phone has taken its room back. While nobody plays yet, the page begins again with the leanest saloon, once
-    if (phone && !fell && !body.classList.contains('playing') && !Q.has('force') && !Q.has('quality')) { note('the card went away: once more, leaner'); dead = true; fell = 1; alive(false); location.reload(); return; } giveUp('the card went away'); });
+    // a phone has taken its room back. While nobody plays yet, the page begins again with a smaller saloon, as long as there is one
+    note('the card went away at: ' + stage); if (phone && wish < 0 && health.size > 0 && !body.classList.contains('playing') && !Q.has('force') && !Q.has('quality')) { worse(); note('once more, smaller'); dead = true; alive(false); location.reload(); return; } giveUp('the card went away'); });
   note(`${card}, pictures to ${gl.getParameter(gl.MAX_TEXTURE_SIZE)}, timer ${!!gl.getExtension('EXT_disjoint_timer_query_webgl2')}`);
 
   // ---- where to begin: what was right last time, or a guess from the card's name
   const KEY = lean ? 'saloon-step-lean' : 'saloon-step', fixed = Q.has('quality') ? Math.max(0, Math.min(STEPS.length - 1, STEPS.findIndex(s => s.tier === +Q.get('quality')))) : -1;
-  const best = !lean ? 0 : fell ? 9 : 7; // the finest step a phone may have
+  const best = !lean ? 0 : fell ? 9 : size.best; // the finest step a phone may have
   const guess = lean ? best + 1 : /RTX|RX (6|7|9)\d\d\d|M\d (Pro|Max|Ultra)|Arc/i.test(card) ? 0 : /GTX 1[06]|GTX 9|RX \d|Apple M|Apple GPU|Radeon Pro/i.test(card) ? 3 : /Iris|Adreno.*7|Vega|Radeon/i.test(card) ? 5 : touch.matches ? 6 : 6;
   // the card's name is only asked if the test drawing says nothing. What was right last time counts as long as the card is still as quick as it was then: on battery it may not be
   const score = fixed < 0 ? trial(R, T) : 0, mood = new Mood(what => note(what)), top = () => Math.min(STEPS.length - 1, best + (mood.low ? 2 : 0)); let step = score ? suits(score, best) : guess, known = false, trim = 1, slow = thin();
-  try { const k = JSON.parse(localStorage.getItem(KEY)); if (k?.card === card && k.score && score < k.score * 1.4 && score > k.score / 1.8) { step = Math.min(STEPS.length - 2, k.step); known = true; } } catch {} step = Math.max(best, step); if (fixed >= 0) step = fixed;
+  try { const k = JSON.parse(localStorage.getItem(KEY)); if (k?.card === card && k.score && score < k.score * 1.4 && score > k.score / 1.8) { step = Math.min(STEPS.length - 2, k.step); known = !k.untried; } } catch {} step = Math.max(best, step); if (fixed >= 0) step = fixed;
   note(`test drawing ${score.toFixed(3)} ms, so step ${step}${known ? ' as last time' : ''}; line ${rate()?.toFixed(0) ?? '?'} Mbit${slow ? ', slow' : ''}${saving ? ', saving' : ''}`);
 
   const plain = lean ? 0 : Q.has('wind') ? Math.max(0, Math.min(3, +Q.get('wind') || 0)) : fixed >= 0 ? Math.max(0, STEPS[fixed].tier - 2) : -1; let grade = 0, calmest = 3; // how fine the wind is; plain: as somebody has asked for it
   try { calmest = JSON.parse(localStorage.getItem(KEY))?.wind ?? 3; } catch {}
   const breeze = spare => { if (plain >= 0) return plain; let n = score ? calmest : 0; while (n && score / 2.75 * WINDS[n] > spare) n--; return n; }, windy = breeze(GOAL - costs(step, score)) > 0;
-  const beside = !!gl.getExtension('KHR_parallel_shader_compile'), primed = prime(R, [...STAGE, ...FILM, ...WEATHERS, ...WEEDS, ...(windy ? STORM : []), ...DUST, ...burns(), ...tips(), ...sheets(), ...cards(), ...notebook(), ...puffing(), ...(lean ? [] : [...brewing(), ...pouring()])]), malt = () => prime(R, [...tracing(), ...(lean ? [...brewing(), ...pouring()] : [])]), brewed = lean ? null : primed.then(malt); let malted = false; brewed?.then(() => { malted = true; }, () => {}); // the mug takes the driver longer than all the others together, and nobody gets a beer before Oregon: the doors do not wait for it
-  const S = new Stage(R, {tier: STEPS[step].tier, beside, lean, thin: slow, onstep: k => told('room', k)});
+  const beside = !!gl.getExtension('KHR_parallel_shader_compile'), shaders = [...STAGE, ...FILM, ...WEATHERS, ...WEEDS, ...(windy ? STORM : []), ...DUST, ...burns(), ...tips(), ...sheets(), ...cards(), ...notebook(), ...puffing(), ...(lean ? [] : [...brewing(), ...pouring()])], primed = lean ? (async () => { for (let i = 0; i < shaders.length && !dead; i += 8) await prime(R, shaders.slice(i, i + 8)); })() /* a few at a time: every one of them takes room while it is made */ : prime(R, shaders), malt = () => prime(R, [...tracing(), ...(lean ? [...brewing(), ...pouring()] : [])]), brewed = lean ? null : primed.then(malt); let malted = false; brewed?.then(() => { malted = true; }, () => {}); // the mug takes the driver longer than all the others together, and nobody gets a beer before Oregon: the doors do not wait for it
+  const S = new Stage(R, {tier: STEPS[step].tier, beside, lean: size, thin: slow, onstep: k => told('room', k), reach});
   S.first = () => S.lampsAt(day.now.lamp, V(0, 0, 0));
-  await S.load(day); note('room here'); await primed; note('shaders here'); told('room', 1); if (dead) return;
-  const F = new Film(R, S, day), A = new Sky(R, S, F, day), eye = new Eye(); F.bits = A.scene; A.calm = calm.matches;
+  await S.load(day); reach('shaders'); await primed; told('room', 1); if (dead) return; reach('weather');
+  const F = new Film(R, S, day), A = new Sky(R, S, F, day), eye = new Eye(); if (lean) for (const _ of A.before()) { await S.breathe(); if (dead) return; } F.bits = A.scene; A.calm = calm.matches;
 
   day.ready = n => { const p = WEATHER[n].pic; S.want(p); return !!S.skies[p]?.here; };
 
@@ -103,15 +107,15 @@ async function open() {
   // ---- the camera: two places to stand, and the way between
   let W = 0, H = 0, view = null; const SCREEN = S.book.screen;
   const m4 = new T.Matrix4(), rot = new T.Matrix4();
-  function stand() { // half height, half width and shift at one metre, for both places
+  function stand(W_ = W) { // half height, half width and shift at one metre, for both places. W_: if the picture were so wide
     const a = innerWidth / innerHeight, low = innerHeight < 520 && a > 1.2, out = {z: 10.2, y: 1.72}, din = 2.05;
     const high = Math.max(2.76, 1.76 / a); out.half = high / 5.4; out.mid = high - .12; out.shift = (out.mid - out.y) / 5.4; // from the boards of the walk to the top of the sign
-    S.pose('sign', m4.copy(S.nodes.sign.home).scale(V(1, 1, 1).multiplyScalar(Math.min(1, high * a * .97 / 2.74))));
+    if (W_ === W) S.pose('sign', m4.copy(S.nodes.sign.home).scale(V(1, 1, 1).multiplyScalar(Math.min(1, high * a * .97 / 2.74))));
     const h = low ? .43 : Math.max(.655, .55 / a), room = {z: din, y: 1.45, half: h / din, mid: low ? 1.185 : a < 1 ? Math.max(1.292, .92 + .45 * h) : 1.292}; room.shift = (room.mid - room.y) / din;
     let hx = Math.max(.215, .418 / a), full = {z: 1.25, y: 1.38, mid: SCREEN.y - (touch.matches && a < 1.2 ? hx * .30 : 0)}; if (touch.matches && a < 1.2) hx = Math.max(.41 / a, .36); full.half = hx / full.z; full.shift = (full.mid - full.y) / full.z;
     // a whole number of the display's dots for every dot of the game, where that costs little
-    for (const v of [room, full]) { const w = SCREEN.w / (2 * v.half * v.z * a) * W, n = Math.max(1, Math.round(w / 128)) * 128; if (Math.abs(n / w - 1) < (n > w ? .05 : .09)) v.half *= w / n; const px = 2 * v.half * v.z / H, top = (v.mid + v.half * v.z - (SCREEN.y + SCREEN.h / 2)) / px; v.shift += (Math.round(top) - top) * px / v.z; }
-    return {out, room, full};
+    let even = 0; for (const v of [room, full]) { const w = SCREEN.w / (2 * v.half * v.z * a) * W_, n = Math.max(1, Math.round(w / 128)) * 128; if (Math.abs(n / w - 1) < (n > w ? .05 : .09)) { v.half *= w / n; even++; } const px = 2 * v.half * v.z / H, top = (v.mid + v.half * v.z - (SCREEN.y + SCREEN.h / 2)) / px; v.shift += (Math.round(top) - top) * px / v.z; }
+    return {out, room, full, even: even > 1};
   }
   const held = Q.has('walk') ? +Q.get('walk') : null, now = {walk: 0, open: 0, full: 0, busy: 0, used: false, z: 10.2, y: 1.55, half: .34, shift: 0, sway: 0};
   const r = V(1, 0, 0), u = V(0, 1, 0), b = V(0, 0, 1), at = V(0, 0, 0), AXIS = V(0, 1, 0);
@@ -177,26 +181,34 @@ async function open() {
 
   // ---- as fine as this machine can draw it at a good pace
   const clock = gl.getExtension('EXT_disjoint_timer_query_webgl2'), asked = [], gpu = [], gaps = [], work = []; let query = null, settle = 0, spent = 0, calmFor = 0, tookSteps = 0, drops = 0, probe = 0, late = 0; const dot = new Uint8Array(4); const marks = Q.has('marks') ? {} : null;
-  function resize() { const ratio = Math.min(devicePixelRatio || 1, 2.5), s = STEPS[step], w0 = innerWidth * ratio, h0 = innerHeight * ratio, fit = Math.min(1, Math.sqrt(s.most / (w0 * h0))); W = Math.max(2, Math.round(w0 * fit)); H = Math.max(2, Math.round(h0 * fit)); if (R.domElement.width !== W || R.domElement.height !== H) R.setSize(W, H, false); F.size(W, H, s.scale * trim); view = stand(); A.pix.value = 2 * (view.room.half) / H; F.keep = 0; laid = ''; clearTimeout(resize.later); if (grade) resize.later = setTimeout(() => { if (!dead) A.setGale(grade, street()); }, 500); }
+  function resize() { const ratio = Math.min(devicePixelRatio || 1, 2.5), s = STEPS[step], w0 = innerWidth * ratio, h0 = innerHeight * ratio, fit = Math.min(1, Math.sqrt(s.most / (w0 * h0))); W = Math.max(2, Math.round(w0 * fit)); H = Math.max(2, Math.round(h0 * fit)); if (lean) for (let d = 1, w = W; d < w * .28; d++) { /* a phone has few dots, and where the game gets two here and three there, it shimmers: the nearest width that deals them out evenly */ if (stand(W).even) break; const x = w + (d & 1 ? d + 1 >> 1 : -d >> 1); if (x <= w0 && stand(x).even) { W = x; H = Math.round(h0 * x / w0); break; } } if (R.domElement.width !== W || R.domElement.height !== H) R.setSize(W, H, false); F.size(W, H, s.scale * trim); view = stand(); A.pix.value = 2 * (view.room.half) / H; F.keep = 0; laid = ''; clearTimeout(resize.later); if (grade) resize.later = setTimeout(() => { if (!dead) A.setGale(grade, street()); }, 500); }
   const wideAt = z => (view.out.z - z) * view.out.half * W / H; // and as much of it at a depth
   const street = () => view.out.half * 5.4 * W / H + .5; // half of the street that is to be seen
   function blow(n, why) { grade = n; A.setGale(n, street()); settle = spent = 0; gpu.length = gaps.length = 0; note(`wind ${n}${A.gale ? ', ' + A.gale.n.join(' x ') : ''} ${why}`); }
   // between two steps there is a finer way: a little less is truly drawn, and nothing else changes. Nobody sees it
   function cut(k, why) { trim = k; F.size(W, H, STEPS[step].scale * trim); settle = spent = 0; gpu.length = gaps.length = work.length = 0; note(`${Math.round(k * 100)} % of step ${step} ${why}`); }
-  function choose(n, why) { step = n; trim = 1; const t = STEPS[n].tier; S.setTier(t); F.setTier(t); A.setTier(t); play.burn.setTier(t); play.beer?.setTier(t); if (t > 3 && !saving && !S.thin) S.finer(); /* behind the loading screen, or later so gently that nobody sees them come */ resize(); settle = spent = 0; gpu.length = gaps.length = 0; root.dataset.quality = t; note(`step ${n} ${why || ''}`); try { if (fixed < 0) localStorage.setItem(KEY, JSON.stringify({card, step, score, wind: calmest})); } catch {} if (why && Q.has('debug')) console.log(`quality ${t} (${step}) ${why}`); }
+  function choose(n, why) { step = n; trim = 1; const t = STEPS[n].tier; S.setTier(t); F.setTier(t); A.setTier(t); play.burn.setTier(t); play.beer?.setTier(t); if (t > 3 && !saving && !S.thin && !S.live) S.finer(); /* behind the loading screen or not at all */ resize(); settle = spent = 0; gpu.length = gaps.length = 0; root.dataset.quality = t; note(`step ${n} ${why || ''}`); try { if (fixed < 0) localStorage.setItem(KEY, JSON.stringify({card, step, score, wind: calmest})); } catch {} waiting = null; if (why && Q.has('debug')) console.log(`quality ${t} (${step}) ${why}`); }
+  // A better picture never comes while somebody looks: it waits until the page is out of sight, or for the next visit, which tries it behind the loading
+  // screen before it is believed. A phone only does the latter, for a page that has just been put away is the first to be thrown out
+  let waiting = null; const better = (n, k, why) => { if (waiting && waiting.n === n && waiting.k === k) return; waiting = {n, k}; note(`step ${n}${k < 1 ? ` at ${Math.round(k * 100)} %` : ''} would do, ${why}: not while somebody looks`); try { if (n < step) localStorage.setItem(KEY, JSON.stringify({card, step: n, score, wind: calmest, untried: true})); } catch {} };
+  document.addEventListener('visibilitychange', () => { const w = waiting; if (!w || !document.hidden || lean || dead || warming) return; waiting = null; if (w.n === step) cut(w.k, 'up, unseen'); else choose(w.n, 'up, unseen'); });
+  // Whether a phone may have the next size: not because it has lasted, but because one of its pictures leaves time enough for one of those
+  const ahead_ = wish < 0 && lean && phone && health.size < TOP ? SIZES[health.size + 1] : null; let tried = 0;
+  const roomy = c => { const then = c * costs(0, 2.75, 1, {tier: STEPS[ahead_.best].tier, scale: STEPS[ahead_.best].scale, most: ahead_.most}) / costs(step, 2.75, trim), well = step <= top() && trim === 1 && then <= GOAL + 1.6; if (well !== health.well) { health.well = well; alive(true); } note(`a picture takes ${c.toFixed(1)} ms, in the ${ahead_.name} saloon it would be ${then.toFixed(1)}: ${well ? 'next time, then' : 'it stays as it is'}`); };
   function govern(gap) {
     settle++; if (fixed >= 0 || document.hidden) return; if (mood.gap > 17) { settle = spent = 0; gpu.length = gaps.length = work.length = 0; return; } /* it is we who hold back */ if (step < top()) { choose(top(), 'to spare the battery'); return; } if (settle > 12 && (gap < 250 || document.hasFocus())) { gaps.push(Math.min(gap, 1000)); spent += gap; } if (gaps.length < 40 && !(gaps.length > 7 && spent > 2500)) return; spent = 0; // very slow frames count too, but not those of a page nobody looks at
     const mid = a => a.slice().sort((x, y) => x - y)[a.length >> 1], g = mid(gaps), c = gpu.length > 4 ? mid(gpu) : 0, j = work.length ? mid(work) : 0; gaps.length = work.length = 0; if (clock) gpu.splice(0, gpu.length - 8); else gpu.length = 0; note(`frame ${g.toFixed(1)} ms${c ? `, card ${c.toFixed(1)}` : ''}, script ${j.toFixed(1)}`);
     // Safari has no clock for the card, and a phone that saves its battery shows thirty pictures a second however little is in them. So before
     // anything changes, six pictures are waited for: that says what one costs
-    if (!clock && !c && (g > 20.5 || g < 17.2 && (step > top() || trim < 1) && calmFor >= 9 + drops * 6)) { probe = 6; return; }
+    const ask = ahead_ && up > 45 && performance.now() - tried > 3e4; if (!clock && !c && (g > 20.5 || ask || g < 17.2 && (step > top() || trim < 1) && calmFor >= 9 + drops * 6)) { probe = 6; return; }
+    if (ask && c) { tried = performance.now(); roomy(c); }
     const heavy = c ? c > 14.5 || clock && g > 21 && c > 9 : g > 20.5; // nothing the card is spared would help a processor that cannot keep up. An even thirty is better than an uneven forty: for a minute, then it is tried again
     if (g > 21 && j > 11 && (!c || c < 9)) { if (g > 90) { if (++late > 2) giveUp('too slow'); return; } mood.steady = performance.now() + 60000; note('the processor is the slow one: thirty a second'); return; }
     if (heavy && grade && plain < 0 && z_ > 4.75) { calmest = grade - 1; blow(calmest, `down, ${(c || g).toFixed(1)} ms`); try { localStorage.setItem(KEY, JSON.stringify({card, step, score, wind: calmest})); } catch {} calmFor = 0; return; }
     if (heavy) { drops++; const here = costs(step, 2.75, trim), then = (n, k) => c * costs(n, 2.75, k) / here; if (c) for (let k = trim - .04; k > .75; k -= .04) if (then(step, k) <= GOAL) { cut(Math.round(k * 25) / 25, `down, ${c.toFixed(1)} ms`); calmFor = 0; return; } let far = (c || g) > 34 ? 3 : (c || g) > 24 ? 2 : 1; if (c) for (far = 1; step + far < STEPS.length - 1 && then(step + far) > GOAL; ) far++; if (step >= STEPS.length - 1) { late = g > (lean ? 110 : 70) ? late + 1 : 0; if (late > 2) giveUp('too slow'); return; } /* one bad moment is not enough */ choose(Math.min(STEPS.length - 1, step + far), `down, ${(c || g).toFixed(1)} ms`); calmFor = 0; return; }
     // what the next better picture would cost here, going by what this one does
     const dearer = c ? c * (trim < 1 ? costs(step, 2.75) / costs(step, 2.75, trim) : step > 0 ? costs(step - 1, 2.75) / costs(step, 2.75) : 1) : 0;
-    if (c ? dearer < GOAL - .8 && g < 17.6 : g < 17.2) { if (!mood.hot && (now.walk <= 0 || now.walk >= 1) && ++calmFor > (c ? 2 : 9) + drops * 6 && (trim < 1 || step > top())) { if (trim < 1) cut(Math.min(1, Math.round(trim * Math.min(1.16, Math.sqrt(GOAL / (c || GOAL / 1.3))) * 25) / 25), 'up'); else choose(step - 1, `up, ${(c || g).toFixed(1)} ms`); calmFor = 0; } } else calmFor = 0;
+    if (c ? dearer < GOAL - .8 && g < 17.6 : g < 17.2) { if (!mood.hot && (now.walk <= 0 || now.walk >= 1) && ++calmFor > (c ? 2 : 9) + drops * 6 && (trim < 1 || step > top())) { if (trim < 1) better(step, Math.min(1, Math.round(trim * Math.min(1.16, Math.sqrt(GOAL / (c || GOAL / 1.3))) * 25) / 25), `${(c || g).toFixed(1)} ms`); else { let n = step - 1; if (c) while (n > top() && c * costs(n - 1, 2.75) / costs(step, 2.75) < GOAL - .8) n--; better(n, 1, `${(c || g).toFixed(1)} ms`); } calmFor = 0; } } else calmFor = 0;
   }
   function timed(draw) {
     if (!clock && probe > 0 && !warming) { const wait = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, dot); wait(); const t0 = performance.now(); draw(); wait(); probe--; if (settle > 12) gpu.push(performance.now() - t0); return; }
@@ -341,13 +353,13 @@ async function open() {
   // whatever is hidden until its hour comes is drawn once as well, and so are the mug and the sight of somebody who has had too much
   function everything() {
     const dark = F.daze.uniforms.uDark, all = [], card = encore.cards?.proof(); weeds.meet(true); S.shadowsOld = true; for (const s of [S.scene, S.late]) s.traverse(m => { if (m.isMesh && !m.visible) { const g = m.geometry, n = g.instanceCount; all.push([m, n]); m.visible = true; if (n === 0) g.instanceCount = 1; } });
-    dark.value = .001; (beer || keg)?.mug.proof(F, eye, !!beer); return () => { for (const [m, n] of all) { m.visible = false; if (n === 0) m.geometry.instanceCount = 0; } weeds.meet(false); card?.(); dark.value = 0; };
+    dark.value = .001; (beer || keg)?.mug.proof(F, eye, !!beer); return () => { for (const [m, n] of all) { m.visible = false; if (n === 0) m.geometry.instanceCount = 0; } if (lean) for (const m of [...S.snow.map(([m]) => m), ...S.machine.gold]) if (!m.visible) m.geometry.dispose(); /* a phone has no room for snow that does not lie. It is there again with the first picture that shows it */ weeds.meet(false); card?.(); dark.value = 0; };
   }
   const sky = async p => { await S.want(p); if (!S.thin) await S.widen(p); for (const k of ['sky', 'view', 'wide']) { await next(); if (S.skies[p]?.[k]) R.initTexture(S.skies[p][k]); } };
   // What a slow line has left behind comes when the game is there, one thing after the other, and only while nobody would feel it
   async function follow() {
     if (!slow || dead) return; await settled(machine); if (dead) return; S.thin = false; const calmly = async () => { while (!dead && (document.hidden || now.walk > 0 && now.walk < 1 || mood.hot)) await new Promise(r => setTimeout(r, 400)); };
-    const jobs = saving ? [] : lean ? [['notebook', () => book.stock()], ['postcards', () => encore.cards.stock(true)]] : [['land', () => S.widen(day.first.pic)], ['scans', () => STEPS[step].tier > 3 ? S.finer() : null], ['notebook', () => book.load()], ...Object.keys(PICTURE).map(p => ['sky ' + p, () => sky(p)]), ['postcards', () => encore.cards.stock()]];
+    const jobs = saving ? [] : lean ? [['notebook', () => book.stock()], ['postcards', () => encore.cards.stock(true)]] : [['notebook', () => book.load()], ...Object.keys(PICTURE).map(p => ['sky ' + p, () => sky(p)]), ['postcards', () => encore.cards.stock()]];
     for (const [what, job] of jobs) { await calmly(); if (dead) return; await settled(job()); note(what + ' came later'); }
   }
   // The first time the mug itself comes after the doors have opened, drawn once while nobody would feel it. All that belongs to it is there by then
@@ -363,7 +375,7 @@ async function open() {
     const looks = [[0], [.30], [.52], [.75], [1], [1, 'snow'], [0, 'snow'], [1, 'fire'], [1, 'all']], all = fetched.length + looks.length + 3, count = () => told('warm', Math.min(.98, ++got / all));
     await Promise.all(fetched.map(p => settled(p).then(count)));
     if (!lean) try { keg = new Beer(R, S, F, eye, sound, spot); } catch (e) { console.info('No beer:', e?.message); } await next(); if (malted) await settled(brew()); // whoever has been here before has it in the cupboard
-    const {ground, pack} = day, look = async (w, extra) => { now.walk = w; now.cut = true; A.meet = true; if (extra === 'snow') { day.ground = [.5, 1, 0]; day.pack = 1; } const shown = extra === 'all' ? everything() : null; tick(1 / 60); shown?.(); await next(); if (extra === 'fire') for (const _ of play.burn.meeting()) { tick(1 / 60); await next(); } day.ground = ground; day.pack = pack; A.meet = false; count(); };
+    const {ground, pack} = day, look = async (w, extra) => { now.walk = w; now.cut = true; A.meet = true; if (extra === 'snow') { day.ground = [.5, 1, 0]; day.pack = 1; } const shown = extra === 'all' ? everything() : null; tick(1 / 60); shown?.(); await next(); if (lean) await S.breathe(); if (extra === 'fire') for (const _ of play.burn.meeting()) { tick(1 / 60); await next(); } day.ground = ground; day.pack = pack; A.meet = false; count(); };
     if (held === null) for (const [w, extra] of looks) if (!dead) await look(w, extra);
     // how fine this machine can draw it at a good pace: asked now, in the two places where one stands, and not while somebody plays
     const px = new Uint8Array(4), cost = async () => { if (clock && !marks) { /* the card's own clock knows it better than waiting for it does */ gpu.length = 0; settle = 99; for (let i = 0; i < 30 && gpu.length < 9 && !dead; i++) { tick(1 / 60); await next(); } settle = 0; const c = gpu.splice(0).slice(2).sort((x, y) => x - y); if (c.length > 4) return c[c.length >> 1]; } const t = []; for (let i = 0; i < 9 && !dead; i++) { const t0 = performance.now(); tick(1 / 60); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); if (i > 2) t.push(performance.now() - t0); await next(); } return t.sort((x, y) => x - y)[t.length >> 1]; };
@@ -374,11 +386,11 @@ async function open() {
   }
   // the sounds need no more than the emulator's voice, so they are made while its cartridge is still on the road
   const until = async f => { const t0 = performance.now(); while (performance.now() - t0 < 60000 && !f() && !body.classList.contains('failed')) await next(); }, machine = Promise.all([until(() => window.cabinet.audio).then(() => sound.ready()), until(() => seen > 2)]).then(async () => { for (let i = 0; i < 90 && encore.band; i++) { window.cabinet.music(encore.band.sizes); if (i % 6 === 5) await next(); } }); // and where the machine keeps its tunes is looked up now
-  warming = true; const from = now.walk; S.both = true; await warm(); S.both = false; if (dead) return; now.walk = from; now.cut = true; expose = day.now.expose[from ? 1 : 0]; wasIn = null; F.keep = 0; S.shadowsOld = true; if (Q.get('try') === 'oregon') feast.wish = [+Q.get('left') || 5, Q.has('purse') ? +Q.get('purse') : 400]; else if (Q.has('try')) trail.rehearse(Q.get('try')); for (const d of doors) d.a = d.v = 0; for (let i = 0; i < 3; i++) tick(1 / 60);
+  warming = true; const from = now.walk; S.both = true; reach('first pictures'); await warm(); S.both = false; if (dead) return; now.walk = from; now.cut = true; expose = day.now.expose[from ? 1 : 0]; wasIn = null; F.keep = 0; S.shadowsOld = true; if (Q.get('try') === 'oregon') feast.wish = [+Q.get('left') || 5, Q.has('purse') ? +Q.get('purse') : 400]; else if (Q.has('try')) trail.rehearse(Q.get('try')); for (const d of doors) d.a = d.v = 0; for (let i = 0; i < 3; i++) tick(1 / 60);
   root.classList.add('shown'); told('warm', 1); if (road) await road.gone; if (dead) return; gpu.length = gaps.length = 0; settle = 0; warming = false; lay(true); requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); }); 
   // The browser has never drawn this page without the black before it, and the card may still be busy with our shaders: both would show as a
   // halt just when the curtain goes up. So the page is drawn beneath it first, and it goes up when forty frames in a row have come in time
-  road?.near(); for (let good = 0, t0 = performance.now(), was = t0; good < (lean ? 20 : 40) && was - t0 < (lean ? 2500 : 6000) && !dead;) { await next(); const t = performance.now(); good = t - was < 45 ? good + 1 : 0; was = t; } road?.lift(); S.live = true; follow(); ripen(); settle = lean ? -60 : 0; gaps.length = 0; note(`curtain up, step ${step}, ${W}x${H}`);
+  road?.near(); for (let good = 0, t0 = performance.now(), was = t0; good < (lean ? 20 : 40) && was - t0 < (lean ? 2500 : 6000) && !dead;) { await next(); const t = performance.now(); good = t - was < 45 ? good + 1 : 0; was = t; } S.open(day.first.pic); road?.lift(); follow(); ripen(); settle = lean ? -60 : 0; gaps.length = 0; up = 1; reach(`curtain up, step ${step}, ${W}x${H}`);
   book.clear = clear; window.cabinet.notebook = book;
   window.saloon = {weeds, feast, stupor, get beer() { return beer; }, get hall() { return hall; }, gaze, encore, book, look, S, F, A, R, eye, now, doors, day, trail, WEATHER, lamps, play, sound, dust, puffs, mouse, glove, spot, marks, tick, pass: dt => { time += dt; tick(dt); }, get step() { return step; }, get gpu() { return gpu.slice(-8); }, choose, card, view: () => view, ms: () => Object.fromEntries(Object.entries(marks || {}).map(([k, v]) => [k, +(v.reduce((x, y) => x + y, 0) / v.length).toFixed(3)]))};
 }

@@ -32,17 +32,19 @@ const FREE = `${HERE} uniform sampler2D t, d; float g(vec3 p, float c) { return 
 export const SOURCES = [STEP, HOLES, EVEN, FREE];
 
 export class Fire {
-  constructor(renderer, out, tier = 3) {
-    this.R = renderer; const tex = () => ({value: null}), many = this.many = {value: 1}; this.out = out; this.t = 0; this.rest = 0; this.n = 0; this.heat = 1; this.wild = 0;
+  // most: so many of them and no more. later: they are lit by whoever asks for it (kindle), and not at once
+  constructor(renderer, out, tier = 3, most = 8, later = false) {
+    this.R = renderer; this.most = most; this.later = later; const tex = () => ({value: null}), many = this.many = {value: 1}; this.out = out; this.t = 0; this.rest = 0; this.n = 0; this.heat = 1; this.wild = 0;
     this.each = Array.from({length: LANTERNS}, (_, i) => ({at: 61.7 * i, pace: 1 + .09 * Math.sin(i * 2.4 + 1), fuel: 1, heat: 1})); this.own = {value: this.each.map(() => new T.Vector4(0, 1, 0, 0))}; this.leans = {value: this.each.map(() => new T.Vector2())};
     this.m = {step: shader(STEP, {t: tex(), dt: {value: 0}, uMany: many, uOwn: this.own, uLeans: this.leans}), holes: shader(HOLES, {t: tex(), uMany: many}), even: shader(EVEN, {t: tex(), d: tex(), uMany: many}), free: shader(FREE, {t: tex(), d: tex(), uMany: many})}; this.setTier(tier);
   }
   // room for so many fires; they are lit before anybody sees them
   light(n) {
-    const R = this.R, t = () => target(256 * n, 256); for (const x of [...this.gas || [], ...this.push || [], this.holes]) x?.dispose(); this.gas = [t(), t()]; this.push = [t(), t()]; this.holes = t(); this.n = this.many.value = n; this.out.value = this.gas[0].texture;
-    for (const x of [...this.gas, ...this.push]) { R.setRenderTarget(x); R.setClearColor(0, 0); R.clear(); } const rounds = this.rounds; this.rounds = 4; for (let i = 0; i < 50; i++) this.once(1 / 40, 0); this.rounds = rounds;
+    const R = this.R, t = o => target(256 * n, 256, o), one = this.most < 8 ? {format: T.RedFormat} : {}; /* how hard the air is pressed is a single number */ for (const x of [...this.gas || [], ...this.push || [], this.holes]) x?.dispose(); this.gas = [t(), t()]; this.push = [t(one), t(one)]; this.holes = t(one); this.n = this.many.value = n; this.out.value = this.gas[0].texture;
+    for (const x of [...this.gas, ...this.push]) { R.setRenderTarget(x); R.setClearColor(0, 0); R.clear(); } if (!this.later) for (const _ of this.kindle());
   }
-  setTier(t) { this.rounds = [4, 5, 7, 9, 12, 14][t]; this.every = t > 1 ? 0 : 1 / 32; const n = [1, 1, 2, 4, 8, 8][t]; if (n !== this.n) this.light(n); }
+  *kindle() { const rounds = this.rounds; this.later = false; this.rounds = 4; for (let i = 0; i < 50; i++) { this.once(1 / 40, 0); if (i % 10 === 9) yield; } this.rounds = rounds; }
+  setTier(t) { this.rounds = [4, 5, 7, 9, 12, 14][t]; this.every = t > 1 ? 0 : 1 / 32; const n = Math.min(this.most, [1, 1, 2, 4, 8, 8][t]); if (n !== this.n) this.light(n); }
   heatOf(i) { return this.each[i % this.n].heat; }
   // Indoors the lamps of the street need not burn, nor those behind one's back.
   room(inside) { const a = inside && this.n === LANTERNS ? 2 : 0, b = inside && this.n === LANTERNS ? 6 : this.n; if (this.from === a && this.upto === b && this.fit === this.n) return; this.from = a; this.upto = b; this.fit = this.n; for (const x of [...this.gas, ...this.push, this.holes]) x.viewport.set(a * 256, 0, (b - a) * 256, 256); }

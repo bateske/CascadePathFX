@@ -76,14 +76,17 @@ const STEPS = [12, 14, 18, 26, 34, 44]; // through the smoke, for every step of 
 export const sources = () => [STEP, HOLES, EVEN, FREE, [PLUME_VERTEX, PLUME_FRAGMENT], [FLAKE_VERTEX, FLAKE_FRAGMENT], [SPARK_VERTEX, SPARK_FRAGMENT]];
 
 class Gas {
-  constructor(R, line) {
-    this.R = R; const tex = () => ({value: null}), t = o => target(512, 192, o); this.free = t(); this.raw = [t({count: 2}), t({count: 2})]; this.holes = t({type: T.FloatType, format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter}); this.push = [t(), t()]; this.t = 0; this.rounds = 10; this.air = {value: this.free.texture}; this.murk = {value: this.raw[0].textures[1]};
-    this.bits = Array.from({length: BITS}, () => new T.Vector4()); this.m = {step: shader(STEP, {t: tex(), q: tex(), dt: {value: 0}, uTime: {value: 0}, uNow: {value: 0}, uLine: {value: line}, uBack: {value: new T.Matrix4()}, uBits: {value: this.bits}}), holes: shader(HOLES, {t: tex()}), even: shader(EVEN, {t: tex(), d: tex()}), free: shader(FREE, {t: tex(), d: tex()})}; this.clear();
+  // keep: its pictures are there all the time. A phone has them only while something burns
+  constructor(R, line, keep = true) {
+    this.R = R; this.keep = keep; const tex = () => ({value: null}); this.t = 0; this.rounds = 10; this.air = {value: null}; this.murk = {value: null};
+    this.bits = Array.from({length: BITS}, () => new T.Vector4()); this.m = {step: shader(STEP, {t: tex(), q: tex(), dt: {value: 0}, uTime: {value: 0}, uNow: {value: 0}, uLine: {value: line}, uBack: {value: new T.Matrix4()}, uBits: {value: this.bits}}), holes: shader(HOLES, {t: tex()}), even: shader(EVEN, {t: tex(), d: tex()}), free: shader(FREE, {t: tex(), d: tex()})}; if (keep) this.open();
   }
-  clear() { const R = this.R; for (const x of [this.free, ...this.raw, ...this.push, this.holes]) { R.setRenderTarget(x); R.setClearColor(0, 0); R.clear(); } R.setRenderTarget(null); this.rest = 0; }
+  open() { const t = o => target(512, 192, o); this.free = t(); this.raw = [t({count: 2}), t({count: 2})]; this.holes = t({type: T.FloatType, format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter}); this.push = [t({format: T.RedFormat}), t({format: T.RedFormat})]; this.air.value = this.free.texture; this.murk.value = this.raw[0].textures[1]; this.clear(); }
+  shut() { if (this.keep || !this.raw) return; for (const x of [this.free, ...this.raw, ...this.push, this.holes]) x.dispose(); this.raw = null; this.air.value = this.murk.value = null; }
+  clear() { if (!this.raw) return; const R = this.R; for (const x of [this.free, ...this.raw, ...this.push, this.holes]) { R.setRenderTarget(x); R.setClearColor(0, 0); R.clear(); } R.setRenderTarget(null); this.rest = 0; }
   once(dt, now) { for (const _ of this.parts(dt, now)); }
   *parts(dt, now) {
-    const {R, m, raw, push} = this, u = m.step.uniforms; this.t += dt; u.t.value = this.free.texture; u.q.value = raw[0].textures[1]; u.dt.value = dt; u.uTime.value = this.t; u.uNow.value = now; pass(R, m.step, raw[1]); yield; raw.reverse(); const v = raw[0].textures[0];
+    if (!this.raw) this.open(); const {R, m, raw, push} = this, u = m.step.uniforms; this.t += dt; u.t.value = this.free.texture; u.q.value = raw[0].textures[1]; u.dt.value = dt; u.uTime.value = this.t; u.uNow.value = now; pass(R, m.step, raw[1]); yield; raw.reverse(); const v = raw[0].textures[0];
     m.holes.uniforms.t.value = v; pass(R, m.holes, this.holes); yield; m.even.uniforms.d.value = this.holes.texture; for (let i = 0; i < this.rounds; i++) { m.even.uniforms.t.value = push[0].texture; pass(R, m.even, push[1]); push.reverse(); } yield;
     m.free.uniforms.t.value = v; m.free.uniforms.d.value = push[0].texture; pass(R, m.free, this.free); this.murk.value = raw[0].textures[1];
   }
@@ -95,7 +98,7 @@ export class Burn {
   constructor(S, say = () => {}) {
     this.S = S; this.say = say; this.now = 0; this.state = 'whole'; this.heat = 0; this.dwell = 0; this.power = 0; const paper = S.paper, U = S.U; this.home = paper.home; this.back = this.home.clone().invert(); this.calm = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     this.data = new Float32Array(N * 4); this.line = S.line; S.line.image = {data: this.data, width: NX, height: NY}; S.line.needsUpdate = true; this.when = new Float32Array(N).fill(99); this.hang = new Float32Array(N); this.id = new Uint8Array(N); this.gone = new Uint8Array(N); this.pieces = [null];
-    this.gas = new Gas(S.renderer, S.line); this.gas.m.step.uniforms.uBack.value.copy(this.back);
+    this.gas = new Gas(S.renderer, S.line, !S.frugal); this.gas.m.step.uniforms.uBack.value.copy(this.back);
     // the box of the gas, and what flies about in it
     const box = new T.BufferGeometry(), P = []; for (let i = 0; i < 8; i++) P.push(...[0, 1, 2].map(k => LO[k] + (i >> k & 1) * SIZE[k])); box.setAttribute('position', new T.BufferAttribute(new Float32Array(P), 3)); box.setIndex([4, 5, 7, 4, 7, 6, 0, 4, 6, 0, 6, 2, 5, 1, 3, 5, 3, 7, 2, 6, 7, 2, 7, 3, 0, 1, 5, 0, 5, 4]);
     const make = (vertexShader, fragmentShader, uniforms, o = {}) => new T.RawShaderMaterial({glslVersion: T.GLSL3, vertexShader, fragmentShader, uniforms, side: T.DoubleSide, blending: T.NoBlending, ...o}), blend = {depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor}, side = S.side.in, own = {...U, uLift: side.uLift, uEnv: side.uEnv, uLamp: side.uLamp}, put = (g, m, to, order = 0) => { const q = new T.Mesh(g, m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.visible = false; q.renderOrder = order; to.add(q); return q; };
@@ -107,11 +110,11 @@ export class Burn {
   }
   setTier(t) { this.gas.rounds = [5, 6, 8, 10, 13, 16][t]; this.gas.every = t > 1 ? 0 : 1 / 32; this.path.value = STEPS[t]; this.rate = [.4, .5, .8, 1, 1, 1][t]; }
   // every program is used once while there is nothing to see, one in a frame, so that the first fire does not have to wait for the card
-  *meeting() { for (const what of ['gas', 'plume', 'flakes', 'sparks']) { if (this.state !== 'whole') return; if (what === 'gas') yield* this.gas.parts(1 / 60, 0); else { if (this[what].geometry.instanceCount === 0) this[what].geometry.instanceCount = 1; this.met = what; } yield; this.met = null; } this.gas.clear(); }
+  *meeting() { for (const what of ['gas', 'plume', 'flakes', 'sparks']) { if (this.state !== 'whole') return; if (what === 'gas') yield* this.gas.parts(1 / 60, 0); else { if (this[what].geometry.instanceCount === 0) this[what].geometry.instanceCount = 1; this.met = what; } yield; this.met = null; } this.gas.clear(); this.gas.shut(); }
   get burning() { return this.state === 'burning'; }
   get spent() { return this.state === 'gone'; }
   // as if there had never been a fire
-  forget() { this.reset(); this.heat = this.soot = this.power = 0; this.all = []; this.lit = []; this.gas.clear(); }
+  forget() { this.reset(); this.heat = this.soot = this.power = 0; this.all = []; this.lit = []; this.gas.clear(); this.gas.shut(); }
   reset() { this.state = 'whole'; this.now = 0; this.data.fill(0); for (let i = 0; i < N; i++) this.data[i * 4] = 99; this.line.needsUpdate = true; this.id.fill(0); this.gone.fill(0); this.pieces = [null]; this.S.paperU.value.w = 0; this.S.paper.bits = null; for (const m of this.S.nodes.poster.meshes) m.userData.burnt = false; this.dwell = 0; this.cried = false; }
 
   // ---- the line: from where the flame touched it, along the quickest way to every point
@@ -193,7 +196,7 @@ export class Burn {
       if (!this.cried && this.now > this.cry) { this.cried = true; this.say('holler'); }
       paper.char(this.now, time, this.calm); if (this.now > this.end + .3 && this.gone.every(x => x)) { this.state = 'gone'; this.ended = 0; for (const m of S.nodes.poster.meshes) m.userData.burnt = true; S.paperU.value.w = 0; bits.forEach(b => { b.w = 0; }); if (!this.cried) { this.cried = true; this.say('holler'); } }
     } else { this.heat = Math.max(0, this.heat - dt * 1.2); if (this.state === 'gone') this.ended += dt; }
-    const live = this.burning || this.state === 'gone' && this.ended < 9; if (live) { this.gas.step(dt, this.burning ? this.now : 0); this.shown.value = this.state === 'gone' ? 1 - ease((this.ended - 5) / 4) : 1; } this.plume.visible = live || this.met === 'plume';
+    const live = this.burning || this.state === 'gone' && this.ended < 9; if (live) { this.gas.step(dt, this.burning ? this.now : 0); this.shown.value = this.state === 'gone' ? 1 - ease((this.ended - 5) / 4) : 1; } else if (this.state === 'gone') this.gas.shut(); this.plume.visible = live || this.met === 'plume';
     if (live || this.all.length || this.lit.length) this.drift(dt, time); else { this.flakes.visible = this.met === 'flakes'; this.sparks.visible = this.met === 'sparks'; }
     // the light it gives: it leaps, but it never jumps
     const leap = this.calm ? 1 : 1 + .16 * Math.sin(time * 9.7 + 2 * Math.sin(time * 4.3)) + .10 * Math.sin(time * 23.1 + Math.sin(time * 7.7)); this.power += (this.heat * leap - this.power) * Math.min(1, dt * 14); const w = this.power * .44; U.uBlaze.value.set(this.at?.x || 1.8, this.at?.y || 2, this.at?.z || -2.7, w > .002 ? w : 0);

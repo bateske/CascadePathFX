@@ -127,7 +127,11 @@ in vec3 vLight;
 #else
 in vec2 vL; uniform sampler2DArray uLight, uWay; uniform vec3 uGain[5];
 #endif
-uniform sampler2DArray uColour, uDetail; uniform sampler2D uTable, uShadow, uRipple; uniform samplerCube uEnv;
+uniform sampler2DArray uColour, uDetail; uniform sampler2D uTable, uShadow, uRipple; uniform samplerCube uEnv; uniform float uSplit;
+// The scans of a phone share their room out as the eye does: how bright a point is lies beside its slope in uDetail, and only its tint and its
+// height in uColour, half as wide. d: what uDetail has there, c: what uColour has
+vec3 whole(vec4 d, vec4 c) { if (uSplit < .5) return c.rgb; vec2 k = c.xy - .502; float t = d.a - k.y; return max(vec3(t + k.x, d.a + k.y, t - k.x), 0.); }
+vec3 scan(vec3 p, vec2 x, vec2 y) { return whole(uSplit < .5 ? vec4(0) : textureGrad(uDetail, p, x, y), textureGrad(uColour, p, x, y)); }
 uniform Sun uSun; uniform vec3 uSunC, uEye; uniform vec4 uLamp[4]; uniform vec3 uLampC; uniform vec4 uJit; // jitter xy, frame, time
 uniform vec3 uRoomA, uRoomB, uProbe; uniform vec4 uWeather; // wet, snow, dust, capture
 #ifdef PAPER
@@ -200,9 +204,9 @@ void main() {
     for (int i = 0; i < 7; i++) { d = textureGrad(uDetail, vec3(uv, layer), ux, uy).a; if (d >= h) break; was = h - d; h -= 1. / 7.; uv += st; }
     float over = d - h; if (over > 0.) uv -= st * over / (over + was + 1e-4);
   }
-  vec4 tex = textureGrad(uDetail, vec3(uv, layer), ux, uy); vec3 al = textureGrad(uColour, vec3(uv, layer), ux, uy).rgb; al = al * al * m1.rgb * vTint.x;
+  vec4 tex = textureGrad(uDetail, vec3(uv, layer), ux, uy), hue = textureGrad(uColour, vec3(uv, layer), ux, uy); vec3 al = whole(tex, hue); if (uSplit > .5) tex.a = hue.z; al = al * al * m1.rgb * vTint.x;
 #ifdef PAPER
-  if (!gl_FrontFacing) { vec3 k = textureGrad(uColour, vec3(uv, layer), ux * 40., uy * 40.).rgb; al = mix(al, k * k * m1.rgb * vTint.x * 1.25, .88); } // nobody prints on the back; the ink comes through a little
+  if (!gl_FrontFacing) { vec3 k = scan(vec3(uv, layer), ux * 40., uy * 40.); al = mix(al, k * k * m1.rgb * vTint.x * 1.25, .88); } // nobody prints on the back; the ink comes through a little
 #endif
 #ifdef PAPER
   if (abs(vPart - floor(vPart + .5)) > .002) discard; // torn apart
@@ -232,7 +236,7 @@ void main() {
   if (m3.x > 0.) { // years of use: scratches and dents anywhere, bare wood where edges were knocked and rubbed
     bool paint = m3.x > 1.; float s = paint ? m3.x - 1. : m3.x, near = sat(1.4 - length(ux) * 90.), w = vTint.y * s; vec4 k = textureGrad(uDetail, vec3(vU * 1.63 + .37, SCUFF), ux * 1.63, uy * 1.63);
     nx += (k.xy * 2. - 1.) * s * (paint ? .55 : .40) * (1. + w); vec2 qa = fbmw(vU * vec2(11., 34.), max(length(ux * vec2(11., 34.)), length(uy * vec2(11., 34.)))), qb = fbmw(vU * vec2(47., 90.) + 9., max(length(ux * vec2(47., 90.)), length(uy * vec2(47., 90.)))); float q = qa.x * .75 + qb.x * .25, much = paint ? 1.55 : 1.9, bare = w * 1.30 + (q - .47) * much + (tex.a - .5) * .2, soft = 1.5 * much * sqrt(qa.y * .5625 + qb.y * .0625) + .6 * min(fwidth(bare), .4); // specks finer than a pixel become a tint, or they would blink
-    vec3 raw = textureGrad(uColour, vec3(vU.yx * vec2(1.3, 1.1) * vec2(-1., 1.), BARE), uy.yx, ux.yx).rgb; raw = m3.yzw * vTint.x * clamp(lum(raw * raw) / .125, .22, 2.2); float chip = paint ? smoothstep(.56 - soft, .62 + soft, bare) : smoothstep(.30, 1.15, bare) * .72 * step(.01, w), mark = sat(k.z * 1.5) * s * near;
+    vec3 raw = scan(vec3(vU.yx * vec2(1.3, 1.1) * vec2(-1., 1.), BARE), uy.yx, ux.yx); raw = m3.yzw * vTint.x * clamp(lum(raw * raw) / .125, .22, 2.2); float chip = paint ? smoothstep(.56 - soft, .62 + soft, bare) : smoothstep(.30, 1.15, bare) * .72 * step(.01, w), mark = sat(k.z * 1.5) * s * near;
     if (paint) { float rim = chip * (1. - chip) * 4.; al *= 1. - .45 * rim; nx *= 1. + .5 * chip; } al = mix(al, raw, chip); al = mix(al, raw * .9, mark * (paint ? .60 : .42)); al *= 1. - .30 * k.w * s; coat *= (1. - chip * (paint ? 1. : .75)) * (1. - .7 * mark); rough = mix(rough, paint ? .68 : rough * .85 + .10, chip); metal *= 1. - chip * float(paint);
   }
   if (m2.w > 0.) { // tarnish and fingers, in no pattern

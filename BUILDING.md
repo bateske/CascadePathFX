@@ -83,9 +83,11 @@ python tools/saloon/songs.py
 python tools/saloon/notebook.py
 python tools/saloon/pen.py
 python tools/saloon/cards.py all
+python tools/saloon/lite.py
+node tools/saloon/lite.mjs
 ```
 
-`fetch.py` downloads about 300 MB of scans to `build/scans`. `texture.py` needs OpenCV and Pillow. `build.mjs` models the saloon and lays out its light map, so every change to it needs a new bake. The bake takes about five minutes on an RTX 4080; `bake.mjs 24 2048` gives a draft in half a minute. It works in short strips and rests a tenth of the time, so that the computer stays usable; `bake.mjs 384 2048 0.5` leaves half of the card to others. If the card is too busy and drops the work, the old light stays. `bake.mjs 384 2048 corners` lights only what carries its light in its corners, such as the gold, in a minute or two. The face on the wanted poster is [art/portrait.png](tools/saloon/art/portrait.png). Every clumsy stroke of it is written down in [portrait.py](tools/saloon/portrait.py). [boy.py](tools/saloon/boy.py) runs in Blender and thins the model of the real Arduboy FX-C to 32,000 triangles, clear cover, aluminium back, brass threads and screws included, and [board.py](tools/saloon/board.py) draws the copper of its circuit board. [yeehaw.mjs](tools/saloon/yeehaw.mjs) puts the voice behind the listener and out into the street. It uses the browser's measured head responses. [songs.py](tools/saloon/songs.py) takes the notes of the twenty songs from the game's music for the piano. [notebook.py](tools/saloon/notebook.py) writes and draws the pages of the help book with the handwriting fonts of Windows. Its numbers are copied from the game's rules, so check them after a change to `src/CascadePathFX.cpp`. [nugget.mjs](tools/saloon/nugget.mjs) shapes the cabinet a second time as one lump of gold, and [carve.py](tools/saloon/carve.py) scratches the keys into its board with a simulated knife.
+`fetch.py` downloads about 300 MB of scans to `build/scans`. `texture.py` needs OpenCV and Pillow. `build.mjs` models the saloon and lays out its light map, so every change to it needs a new bake. The bake takes about five minutes on an RTX 4080; `bake.mjs 24 2048` gives a draft in half a minute. It works in short strips and rests a tenth of the time, so that the computer stays usable; `bake.mjs 384 2048 0.5` leaves half of the card to others. If the card is too busy and drops the work, the old light stays. The last two make what phones get, in `docs/arcade/saloon/lite`, out of everything else: [lite.py](tools/saloon/lite.py) the small pictures and [lite.mjs](tools/saloon/lite.mjs) the building with half of its triangles. So they come last, and again after every change to a picture, the building or its light. `bake.mjs 384 2048 corners` lights only what carries its light in its corners, such as the gold, in a minute or two. The face on the wanted poster is [art/portrait.png](tools/saloon/art/portrait.png). Every clumsy stroke of it is written down in [portrait.py](tools/saloon/portrait.py). [boy.py](tools/saloon/boy.py) runs in Blender and thins the model of the real Arduboy FX-C to 32,000 triangles, clear cover, aluminium back, brass threads and screws included, and [board.py](tools/saloon/board.py) draws the copper of its circuit board. [yeehaw.mjs](tools/saloon/yeehaw.mjs) puts the voice behind the listener and out into the street. It uses the browser's measured head responses. [songs.py](tools/saloon/songs.py) takes the notes of the twenty songs from the game's music for the piano. [notebook.py](tools/saloon/notebook.py) writes and draws the pages of the help book with the handwriting fonts of Windows. Its numbers are copied from the game's rules, so check them after a change to `src/CascadePathFX.cpp`. [nugget.mjs](tools/saloon/nugget.mjs) shapes the cabinet a second time as one lump of gold, and [carve.py](tools/saloon/carve.py) scratches the keys into its board with a simulated knife.
 
 [cards.py](tools/saloon/cards.py) makes the ten postcards. `shoot` models a place in the round from [cards.glsl](tools/saloon/cards.glsl) with the studio's figures and houses, `cut` engraves it ([burin.py](tools/saloon/burin.py): lines that follow the form and swell with its shadow), colours it by hand and prints it, and `bind` writes the pictures for the page. `cards.py shoot 17 --wide 960` is a sketch in three seconds, a finished plate takes half a minute. It needs OpenCV, Pillow, SciPy and Numba. [pen.py](tools/saloon/pen.py) holds every letter of the handwriting as the strokes of a quill.
 
@@ -96,6 +98,7 @@ python tools/saloon/cards.py all
 | `../road.js` | The loading screen: the company walks through a frame of 168 game pixels, loses a wheel in the middle and puts it back. The whole story takes fifteen seconds at an easy pace, and the pace follows the load, so that both end together if they can. When everything is there first, the page goes on at once. The page is drawn beneath the black before it lifts, until forty frames in a row have come in time. It runs in a worker, so that it walks evenly while everything is made ready behind it |
 | `larder.js` | Every file of the saloon comes from here. The first are sent for by `index.html` itself, the rest as soon as the scene's list is read, and each is asked for up to three times. Nothing is left for later: the notebook's pages and the postcards come behind the loading screen as well |
 | `../speaker.js` | The emulator's sound in a queue of a twentieth of a second, played beside the page, so that a slow frame cannot tear it |
+| `phones.js` | How much of the saloon a phone gets: five sizes, which one this visit opens with, and what follows when the browser has thrown the page out. Phones open with `least`. They get `small` on the next visit if `least` has run for 45 seconds and a measured frame leaves time enough for the larger one (`roomy` in `main.js`), and `tiny` after a crash. Before every heavy step of loading the page writes down what comes next, so the next visit knows where the last one ended |
 | `stage.js` | Loads the scene, mixes the light maps for the weather, draws shadow maps and reflection probes, and the land outside, unrolled like a panorama from 4K scans so that even the widest screen shows it sharp |
 | `blocks.js` | Cuts the large pieces of the scene into blocks and draws only those that can be seen |
 | `pace.js` | What the machine can do: the test drawing, how fast the line is, and focus, battery and pressure. `main.js` decides by it (`suits`, `govern`, `follow`) |
@@ -161,8 +164,8 @@ The page starts at a step that suits the graphics card, measures every frame and
 | `?try=oregon` | A company comes through without a game, once somebody stands at the cabinet. `&left=3` says how many of the five, `&purse=20` how many dollars they have left |
 | `?at=inside` | Starts in front of the cabinet |
 | `?walk=.5` | Holds the walk through the doors |
-| `?lean` | The room as a phone gets it: smaller light maps, scans and picture, no 4K land, never finer than step 7, the notebook's pages, the other skies, the postcards and the beer only when they are wanted. About 210 MB on the graphics card instead of 1.1 GB |
-| `?why` | Writes on the page what the saloon did and why: the card, every step of quality, what a frame costs, and why it gave up. For phones, which have no console |
+| `?lean` | The room as a phone gets it, out of `saloon/lite`: a lighter building, smaller light maps, scans and picture, no 4K land, never finer than step 7, the notebook's pages, the other skies, the postcards and the beer only when they are wanted. `?lean=tiny`, `least`, `small`, `middle` and `large` hold one of the sizes in [phones.js](docs/arcade/saloon/phones.js); they take about 40, 50, 78, 87 and 118 MB, and the notebook, a postcard, the fire or the beer up to 14 MB more while they are out. Plain `?lean` is `small` |
+| `?why` | Writes on the page what the saloon did and why: the card, every step of quality, what a frame costs, why it gave up, and how far the last visit came if it ended without a goodbye. For phones, which have no console |
 | `?flat` | Opens the painted saloon |
 | `?dry` | The game's sound straight out of the console, without the box and the room, to compare |
 
@@ -173,6 +176,15 @@ node tools/saloon/shoot.mjs rain.jpg "weather=rain&at=inside" --marks
 node tools/saloon/pace.mjs "weather=snow" --size 2560x1440
 node tools/saloon/card.mjs card.png
 node tools/saloon/card.mjs social.png "weather=after&time=sunset&hold&quality=5" 1280x640
+```
+
+[weigh.mjs](tools/saloon/weigh.mjs) counts every texture, buffer and unpacked picture while the page loads as an iPhone would load it, and [falls.mjs](tools/saloon/falls.mjs) takes the graphics card away from it and looks at what the next visit gets. [phones.mjs](tools/tests/phones.mjs) tries the rules for that without a browser. [still.mjs](tools/saloon/still.mjs) watches every frame after the curtain, over a slow line and on a phone: nothing in the room may get sharper while somebody looks. What Chrome allocates here is not quite what Safari takes on a phone, so keep well below:
+
+```sh
+node tools/saloon/weigh.mjs "weather=rain&lean=small" "weather=snow&lean=small" --limit 78 --open
+node tools/saloon/falls.mjs
+node tools/saloon/still.mjs
+node tools/tests/phones.mjs
 ```
 
 [gale.mjs](tools/saloon/gale.mjs) looks into the wind in the street: whether air piles up or blows through wood, how fast things fall and where they gather, and what each level costs. Run it after any change to `gale.js`, `cost` with nothing else on the card:

@@ -86,8 +86,8 @@ class Quill {
 function lines(hand, words, size, wide, space) { const out = []; let line = [], w = 0; for (const t of words) { const l = width(hand, t) * size / 100 * 1.01; if (line.length && w + l > wide) { out.push(line); line = []; w = 0; } line.push(t); w += l + space * size; } if (line.length) out.push(line); return out; }
 
 // The whole back of the card, drawn a little at a time: what the inks leave of the white. Go on with next() until it is done
-export function* write(canvas, hand, r) {
-  const [W, H] = PAGE; canvas.width = W; canvas.height = H; const g = canvas.getContext('2d'), t = compose(r), R = dice(r.seed ^ 0x5bd1e995), quill = new Quill(g, hand, R); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.lineJoin = 'round';
+export function* write(canvas, hand, r, k = 1) { // k: how large, for a phone
+  const [W, H] = PAGE; canvas.width = Math.round(W * k); canvas.height = Math.round(H * k); const g = canvas.getContext('2d'), t = compose(r), R = dice(r.seed ^ 0x5bd1e995), quill = new Quill(g, hand, R); g.scale(k, k); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.lineJoin = 'round';
   // printed: a rule down the middle with a small flourish, as thin as the engraver could make it
   const mid = 1262; g.strokeStyle = g.fillStyle = 'rgba(58,46,38,.82)'; g.lineWidth = 1.7; for (const [a, b] of [[92, H / 2 - 34], [H / 2 + 34, H - 92]]) { g.beginPath(); g.moveTo(mid, a); g.lineTo(mid, b); g.stroke(); } g.save(); g.translate(mid, H / 2); for (let i = 0; i < 4; i++) { g.rotate(Math.PI / 2); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(9, -7, 9, -17, 0, -25); g.bezierCurveTo(-9, -17, -9, -7, 0, 0); g.fill(); } g.restore(); for (const y of [92, H - 92]) { g.beginPath(); g.arc(mid, y, 4, 0, 7); g.fill(); }
   // as large as it may be written so that all of it finds room. If it is too much, the least important is not said

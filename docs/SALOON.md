@@ -176,7 +176,7 @@ The game does not know that it stands in a saloon. The page finds the game's jou
 
 ## Loading
 
-A first visit loads about 45 MB on a fast desktop in some 180 files. On a slow line (below 20 Mbit a second, measured by what has come so far) the curtain rises after 16 MB: the street stands with coarser scans, and the game says below the doors how far it is. The rest comes later, one thing after the other, and only while nobody would feel it. On a line of 10 Mbit that takes 22 seconds instead of 40. Finer scans arrive at the sharpness of the old ones and then grow clearer in a second and a half. With the browser's data saver on, they do not come at all. The loading screen is a small scene with the game's own figures, whose pace follows the load. It runs in a worker and walks evenly whatever happens behind it.
+A first visit loads about 45 MB on a fast desktop in some 180 files. On a slow line (below 20 Mbit a second, measured by what has come so far) the curtain rises after 16 MB: the street stands with coarser scans, and the game says below the doors how far it is. The other skies, the notebook and the postcards come later, one thing after the other, and only while nobody would feel it. On a line of 10 Mbit that takes 22 seconds instead of 40. The room itself keeps the scans it opened with for the whole visit: nothing gets sharper before anybody's eyes. If the computer turns out to have time for a better picture, that waits until the page is out of sight, or for the next visit, which tries it behind the loading screen. The loading screen is a small scene with the game's own figures, whose pace follows the load. It runs in a worker and walks evenly whatever happens behind it.
 
 Behind it the page does everything that would otherwise be felt later:
 
@@ -211,9 +211,9 @@ On a desktop computer with a GeForce RTX 4080 this takes about eight to eleven s
 ## When something is missing
 
 - **Without WebGL 2, a graphics card or enough speed** a painted saloon opens instead, with the same game and the same controls. `?flat` shows it on purpose. If the graphics card gives up in the middle of a game, the painted room takes over and the game goes on.
-- **On a phone or tablet** the room is a leaner one. It takes about a fifth of the graphics memory, because phone browsers throw out a page that needs too much. The notebook's pages are laid out when it is opened, the sky for the next weather comes shortly before it is needed, and one of the surprises is made ready only once it has been earned.
+- **On a phone or tablet** the room is a leaner one. It takes about 50 MB for its pictures and shapes, because phone browsers throw out a page that needs too much. After a visit that went well for a while, with time to spare in every frame, the next one gets a room of about 78 MB. After one that was thrown out it gets 40. The notebook's pages are laid out when it is opened, the sky for the next weather comes shortly before it is needed, and one of the surprises is made ready only once it has been earned.
 - **If the phone takes the graphics away** before anybody plays, the page begins once more with less. During a game the painted saloon takes over, and the game goes on.
-- **If the page is thrown out all the same,** the next visit notices. It opens the leanest room there is, and after a second time the painted saloon, for a week on a phone and a day on a computer.
+- **If the page is thrown out all the same,** the next visit notices. A phone gets the next smaller room and keeps to it for a month; if the smallest one was too much, the painted saloon opens for a week. A computer gets the room of a phone, and after a second time the painted saloon, for a day.
 - **With reduced motion** switched on in your system you stand at the cabinet at once, without the walk. The camera does not sway, paper takes the short way and lightning is faint.
 - **A file that does not come** costs what belongs to it and not the page, wherever that is possible.
 
@@ -231,7 +231,7 @@ Everything stays in your browser on your device. The page has no account, no coo
 | The journey being written along for the next card | `saloon-trip` |
 | The kinds of weather that are still to come before one comes again | `saloon-weather` |
 | The quality step for this graphics card | `saloon-step`, on a phone `saloon-step-lean` |
-| Whether the last visit ended as it should | `saloon-health` |
+| Whether the last visit ended as it should, how far it came, and which size of the room this phone can bear | `saloon-health` |
 
 Sources and licences are in [CREDITS.md](../CREDITS.md).
 

@@ -17,13 +17,14 @@ const noise = (x, y) => { const s = Math.sin(x * 12.9898 + y * 78.233) * 43758.5
 export const SOURCES = [TRAIL, SHAPE, [SPLAT_V, SPLAT]];
 
 export class Water {
-  constructor(renderer, most = 760) {
+  // edge: how wide the picture of it is. Slopes are always taken over the same distance, so less of it is softer and not flatter
+  constructor(renderer, most = 760, edge = 1024) {
     this.R = renderer; this.most = most; this.n = 0; const f = () => new Float32Array(most); Object.assign(this, {x: f(), y: f(), px: f(), py: f(), vx: f(), vy: f(), size: f(), pin: f(), mass: new Int32Array(most), root: new Int32Array(most), next: new Int32Array(most), count: new Int32Array(most), low: f()});
     this.head = new Int32Array(NX * NY); this.wet = new Float32Array(NX * NY); this.debt = 0; this.pairs = new Int32Array(most * 12); this.near = new Float32Array(most * 6);
-    const tw = 1024, th = 640, quad = new T.PlaneGeometry(2, 2), g = this.g = new T.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); this.data = new Float32Array(most * 2 * 4); this.at = new T.InstancedBufferAttribute(this.data, 4); this.at.setUsage(T.DynamicDrawUsage); g.setAttribute('iP', this.at); g.instanceCount = 0;
+    const tw = edge, th = edge * .625, quad = new T.PlaneGeometry(2, 2), g = this.g = new T.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); this.data = new Float32Array(most * 2 * 4); this.at = new T.InstancedBufferAttribute(this.data, 4); this.at.setUsage(T.DynamicDrawUsage); g.setAttribute('iP', this.at); g.instanceCount = 0;
     this.scene = new T.Scene(); this.eye = new T.Camera(); const m = new T.Mesh(g, new T.RawShaderMaterial({glslVersion: T.GLSL3, vertexShader: SPLAT_V, fragmentShader: SPLAT, uniforms: {uSize: {value: new T.Vector2(W, TALL)}}, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneFactor})); m.frustumCulled = false; this.scene.add(m);
-    this.field = target(tw, th, {wrapS: T.RepeatWrapping}); this.trail = [target(tw / 2, th / 2, {wrapS: T.RepeatWrapping}), target(tw / 2, th / 2, {wrapS: T.RepeatWrapping})]; this.shape = target(tw, th, {wrapS: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true}); this.out = {value: this.shape.texture};
-    this.mt = shader(TRAIL, {t: {value: this.field.texture}, was: {value: null}, px: {value: new T.Vector2(2 / tw, 2 / th)}, fade: {value: 1}}); this.ms = shader(SHAPE, {t: {value: this.field.texture}, was: {value: null}, px: {value: new T.Vector2(1 / tw, 1 / th)}});
+    const o = {wrapS: T.RepeatWrapping}, lean = edge < 1024, one = lean ? {...o, format: T.RedFormat} : o; this.field = target(tw, th, lean ? {...o, format: T.RGFormat} : o); this.trail = [target(tw / 2, th / 2, one), target(tw / 2, th / 2, one)]; this.shape = target(tw, th, {wrapS: T.RepeatWrapping, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true}); this.out = {value: this.shape.texture};
+    this.mt = shader(TRAIL, {t: {value: this.field.texture}, was: {value: null}, px: {value: new T.Vector2(2 / 1024, 2 / 640)}, fade: {value: 1}}); this.ms = shader(SHAPE, {t: {value: this.field.texture}, was: {value: null}, px: {value: new T.Vector2(1 / 1024, 1 / 640)}});
     for (const t of [this.field, ...this.trail, this.shape]) { renderer.setRenderTarget(t); renderer.setClearColor(0, 0); renderer.clear(); }
   }
   add(x, y, s) { if (this.n >= this.most) return; const i = this.n++; this.x[i] = this.px[i] = (x + W) % W; this.y[i] = this.py[i] = y; this.vx[i] = this.vy[i] = 0; this.size[i] = s; this.pin[i] = 0; }

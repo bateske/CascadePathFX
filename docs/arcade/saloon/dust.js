@@ -24,7 +24,7 @@ export const SOURCES = [MOTES];
 
 export class Dust {
   constructor(stage) {
-    const R = stage.renderer, s = stage.book.screen, w = stage.tier > 2 ? 2048 : 1024, M = new T.WebGLRenderTarget(w, w * 9 / 16, {type: T.UnsignedByteType, format: T.RGFormat, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, depthBuffer: false});
+    const R = stage.renderer, s = stage.book.screen, w = stage.frugal?.motes || (stage.tier > 2 ? 2048 : 1024), M = new T.WebGLRenderTarget(w, w * 9 / 16, {type: T.UnsignedByteType, format: T.RGFormat, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, generateMipmaps: true, depthBuffer: false});
     this.film = M; pass(R, shader(MOTES, {size: {value: new T.Vector2(s.a * 2000, s.b * 2000)}, turn: {value: TURN}}), M); R.setRenderTarget(null); stage.screenU.uMotes.value = M.texture;
     this.a = new Float32Array(W * H).fill(1); this.bytes = new Uint8Array(W * H); this.at = null; this.tex = new T.DataTexture(this.bytes, W, H, T.RedFormat, T.UnsignedByteType); this.tex.minFilter = this.tex.magFilter = T.LinearFilter; stage.screenU.uDust.value = this.tex; this.send();
   }

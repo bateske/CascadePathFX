@@ -36,6 +36,9 @@
   // Render at exactly 4x the OLED resolution. Let CSS scale those pixels
   // without reallocating the WebGL drawing buffer when the cabinet resizes.
   // Resizing a live buffer can leave WebKit with a black screen.
+  // A phone has three dots for every one of these, and its canvas would take nine times
+  // the room for the same picture. So in here every display has one.
+  if (parent.phone) Object.defineProperty(window, 'devicePixelRatio', { get: () => 1 });
   canvas.style.width = '512px';
   canvas.style.height = '256px';
   window.addEventListener('resize', e => e.stopImmediatePropagation(), true);

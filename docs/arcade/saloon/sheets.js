@@ -112,7 +112,7 @@ export class Sheets {
   // large: for the one that is held before the eyes
   print(a, large) {
     const b = this.band.book[a.no], s = this.band.songs[a.no], c = this.large; engrave(c, s, a.no, b.stars === 5); sign(c.getContext('2d'), s, b.cents, b.stars === 5); const d = a.small.getContext('2d'); d.imageSmoothingQuality = 'high'; d.drawImage(c, 0, 0, ...this.small); a.tex.needsUpdate = true; this.S.renderer.initTexture(a.tex); /* now, and not when the pile is taken up and all of them are wanted at once */
-    if (large) { if (this.fine) { for (const o of this.all.values()) if (o.own.uPage.value === this.fine) o.own.uPage.value = o.tex; this.fine.dispose(); } const t = this.fine = new T.CanvasTexture(c); t.anisotropy = 8; t.needsUpdate = true; a.own.uPage.value = t; this.S.renderer.initTexture(t); }
+    if (large) { if (this.fine) { for (const o of this.all.values()) if (o.own.uPage.value === this.fine) o.own.uPage.value = o.tex; this.fine.dispose(); } const t = this.fine = new T.CanvasTexture(c); t.anisotropy = 8; t.needsUpdate = true; a.own.uPage.value = t; this.S.renderer.initTexture(t); } if (this.S.frugal) c.width = c.height = 1; /* it is drawn anew for the next one */
   }
 
   // ---- one of the pack becomes soft paper (paper.js) for as long as it is in the air, and is one of the pack again when it has come to lie. There are never more than two or three on the way
