@@ -258,9 +258,12 @@
 
     // The game fills the view, inside the window as it is: F, the frame in the corner, or two
     // quick clicks on the picture. There a click anywhere leads back.
+    // Not in the lifelike saloon while the window stands upright: the machine fills it there already. Whoever turns the phone is led back.
+    const upright = () => deep() && innerWidth < innerHeight;
     function closer(on = !body.classList.contains('expanded')) {
-      if (playing && !down) setExpanded(on);
+      if (playing && !down && !(on && upright())) setExpanded(on);
     }
+    window.addEventListener('resize', () => { if (upright()) setExpanded(false); });
     full.addEventListener('click', () => closer());
     window.cabinet.closer = closer; // The room knows what has been clicked on (saloon/main.js). The painted one only has this:
     window.addEventListener('dblclick', event => {

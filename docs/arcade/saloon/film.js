@@ -3,7 +3,7 @@
 import * as T from './vendor/three.js';
 import {COMMON, SHADOW, OPEN} from './glsl.js';
 import {VOLUME} from './gale.js';
-import {shader, pass, target, sealed, ROOM} from './stage.js';
+import {shader, pass, target, sealed, open, ROOM} from './stage.js';
 import {WEATHER} from './days.js';
 import {TUBE} from './pieces.js';
 
@@ -57,11 +57,11 @@ void main() {
 }`;
 
 // The air. Sun comes in through the shadow map, lamplight is summed exactly along the ray.
-const AIR = `${COMMON}${RAYS}${SHADOW}${VOLUME} uniform sampler2D tVeil; uniform float uVeil; in vec2 uv; layout(location = 0) out vec4 o; uniform sampler2D tLow, uShadowIn, uShadowOut, tWind; uniform Sun uSunIn, uSunOut; uniform vec3 uSunInC, uSunOutC, uSkyAir, uLampC, uGlow, uFlash; uniform vec4 uLamps[6], uAir, uAir2; uniform vec4 uField; uniform float uTime, uClear; uniform int MARCH;
+const AIR = `${COMMON}${RAYS}${SHADOW}${VOLUME} uniform sampler2D tVeil; uniform float uVeil; in vec2 uv; layout(location = 0) out vec4 o; uniform sampler2D tLow, uShadowIn, uShadowOut, tWind; uniform Sun uSunIn, uSunOut; uniform vec3 uSunInC, uSunOutC, uSkyAir, uLampC, uGlow, uFlash; uniform vec4 uLamps[6], uAir, uAir2; uniform vec4 uField; uniform float uTime, uClear, uCalm; uniform int MARCH;
 float phase(float c, float g) { return (1. - g * g) / (12.566 * pow(1. + g * g - 2. * g * c, 1.5)); }
 float halo(vec3 d, float far, vec3 l) { l -= uEye; float b = dot(l, d), h = sqrt(max(dot(l, l) - b * b, 1e-4)) ; return (atan((far - b) / h) + atan(b / h)) / h; }
 void main() {
-  float z = texelFetch(tLow, ivec2(gl_FragCoord.xy), 0).x; vec3 ray = rayAt(uv); float len = length(ray), far = min(z * len, 22.); vec3 d = ray / len; float turn = ign(gl_FragCoord.xy, uJit.z), T = 1.; vec3 S = vec3(0);
+  float z = texelFetch(tLow, ivec2(gl_FragCoord.xy), 0).x; vec3 ray = rayAt(uv); float len = length(ray), far = min(z * len, 22.); vec3 d = ray / len; ivec2 nine = ivec2(gl_FragCoord.xy) % 3; float turn = uCalm > .5 ? (float(int[9](0, 5, 7, 3, 8, 1, 6, 2, 4)[nine.x + nine.y * 3]) + .5) / 9. /* on a phone: any nine neighbours look into nine depths, and JOIN takes them together */ : ign(gl_FragCoord.xy, uJit.z), T = 1.; vec3 S = vec3(0);
   float pi_ = mix(phase(dot(d, uSunIn.dir), .55), phase(dot(d, uSunIn.dir), -.2), .35), po = mix(phase(dot(d, uSunOut.dir), .6), phase(dot(d, uSunOut.dir), -.25), .4), dt = far / float(MARCH);
   for (int i = 0; i < MARCH; i++) {
     float s = (float(i) + turn) * dt; vec3 p = uEye + d * s; bool in_ = p.z < 4.7 && p.x > -2.73 && p.x < 3.16; float den, lit = 0.; vec3 amb;
@@ -77,15 +77,32 @@ void main() {
 
 const JOIN = `${COMMON}${RAYS} in vec2 uv; layout(location = 0) out vec4 o; uniform sampler2D tColour, tNormal, tLow, tAO, tSSR, tAir; uniform samplerCube uEnvIn, uEnvOut; uniform vec3 uRoomA, uRoomB, uProbeIn; uniform vec2 uClip; uniform vec3 uUse;
 void main() {
-  ivec2 p = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(tColour, p, 0), n = texelFetch(tNormal, p, 0); float z = c.a;
+  ivec2 p = ivec2(gl_FragCoord.xy); vec4 c = texelFetch(tColour, p, 0), n = texelFetch(tNormal, p, 0); float z = abs(c.a);
   vec2 q = gl_FragCoord.xy * .5 - .5; ivec2 b = ivec2(floor(q)), s = textureSize(tLow, 0) - 1; vec2 f = q - vec2(b); vec4 S = vec4(0), A = vec4(0); float ao = 0., W = 0.;
-  for (int i = 0; i < 4; i++) { ivec2 e = ivec2(i & 1, i >> 1), t = clamp(b + e, ivec2(0), s); float w = (e.x == 1 ? f.x : 1. - f.x) * (e.y == 1 ? f.y : 1. - f.y) + .02; w *= 1. / (.001 + abs(texelFetch(tLow, t, 0).x - z) / z); W += w; if (uUse.x > .5) ao += w * texelFetch(tAO, t, 0).r; if (uUse.y > .5) S += w * texelFetch(tSSR, t, 0); if (uUse.z > .5) A += w * texelFetch(tAir, t, 0); }
+  for (int i = 0; i < 4; i++) { ivec2 e = ivec2(i & 1, i >> 1), t = clamp(b + e, ivec2(0), s); float w = (e.x == 1 ? f.x : 1. - f.x) * (e.y == 1 ? f.y : 1. - f.y) + .02; w *= 1. / (.001 + abs(texelFetch(tLow, t, 0).x - z) / z); W += w; if (uUse.x > .5) ao += w * texelFetch(tAO, t, 0).r; if (uUse.y > .5) S += w * texelFetch(tSSR, t, 0); if (uUse.z > .5 && uUse.z < 1.5) A += w * texelFetch(tAir, t, 0); }
+  if (uUse.z > 1.5) { float V = 0.; for (int i = 0; i < 9; i++) { ivec2 t = clamp(p / 2 + ivec2(i % 3, i / 3) - 1, ivec2(0), s); float w = 1. / (.03 + abs(texelFetch(tLow, t, 0).x - z) / z); V += w; A += w * texelFetch(tAir, t, 0); } A *= W / V; }
   ao = uUse.x > .5 ? ao / W : 1.; S /= W; S.rgb /= max(1. - lum(S.rgb) / max(S.a, .01), .10); A = uUse.z > .5 ? A / W : vec4(0, 0, 0, 1); vec3 col = c.rgb;
   if (n.w >= 0.) {
     if (S.a > .004) { vec3 ray = rayAt(uv), P = uEye + ray * z, N = unoct(n.xy), R = reflect(normalize(ray), N), l; float lod = sqrt(n.z) * 5.6 - .2; if (P.z < 4.65) { vec3 a = (uRoomB - P) / R, e = (uRoomA - P) / R, m = max(a, e); l = textureLod(uEnvIn, P + R * max(min(m.x, min(m.y, m.z)), .01) - uProbeIn, lod).rgb; } else l = textureLod(uEnvOut, R, lod).rgb; col = max(col + n.w * (S.rgb - l * S.a * .8), col * .15); }
     col *= mix(1., ao, .85);
   }
   o = vec4(col * A.a + A.rgb, 1.);
+}`;
+
+// A phone draws every point of a picture itself and keeps nothing of the last one: it has few pictures a second and few points, and what was kept hung
+// behind everything that moved. So nothing in it may rely on many pictures either (uJit.z stands still), and the steps of an edge are smoothed within the one
+// picture: where it runs, how far this point is from either end of its step, and so how much of the other side belongs in it.
+const EDGE = `${COMMON} in vec2 uv; layout(location = 0) out vec4 o; uniform sampler2D tNow; uniform vec2 uIn;
+float at(vec2 u) { float y = lum(textureLod(tNow, u, 0.).rgb); return sqrt(y / (y + .45)); }
+void main() {
+  vec2 px = 1. / uIn; vec3 c = textureLod(tNow, uv, 0.).rgb; float m = at(uv), n = at(uv + vec2(0, px.y)), s = at(uv - vec2(0, px.y)), e = at(uv + vec2(px.x, 0)), w = at(uv - vec2(px.x, 0)), hi = max(m, max(max(n, s), max(e, w))), lo = min(m, min(min(n, s), min(e, w))), range = hi - lo;
+  if (range < max(.035, hi * .10)) { o = vec4(c, 1); return; }
+  float ne = at(uv + px), sw = at(uv - px), nw = at(uv + vec2(-px.x, px.y)), se = at(uv + vec2(px.x, -px.y)); bool flat_ = abs(ne + nw - 2. * n) + 2. * abs(n + s - 2. * m) + abs(se + sw - 2. * s) >= abs(ne + se - 2. * e) + 2. * abs(e + w - 2. * m) + abs(nw + sw - 2. * w);
+  float a = flat_ ? n : e, b = flat_ ? s : w, ga = abs(a - m), gb = abs(b - m), step_ = flat_ ? px.y : px.x; bool up = ga >= gb; if (!up) step_ = -step_; float mid = .5 * (m + (up ? a : b)), steep = .25 * max(ga, gb);
+  vec2 u = uv, along = flat_ ? vec2(px.x, 0) : vec2(0, px.y); if (flat_) u.y += step_ * .5; else u.x += step_ * .5; vec2 p = u - along, q = u + along; float dp = at(p) - mid, dq = at(q) - mid; bool ep = abs(dp) >= steep, eq = abs(dq) >= steep;
+  for (int i = 0; i < 9 && !(ep && eq); i++) { float k = i < 4 ? 1. : i < 7 ? 2. : 5.; if (!ep) { p -= along * k; dp = at(p) - mid; ep = abs(dp) >= steep; } if (!eq) { q += along * k; dq = at(q) - mid; eq = abs(dq) >= steep; } }
+  float lp = flat_ ? uv.x - p.x : uv.y - p.y, lq = flat_ ? q.x - uv.x : q.y - uv.y, near = min(lp, lq); bool right = ((lp < lq ? dp : dq) < 0.) != (m < mid); float off = right ? .5 - near / (lp + lq) : 0., sub = sat(abs((2. * (n + s + e + w) + ne + nw + se + sw) / 12. - m) / range); sub = smoothstep(0., 1., sub); off = max(off, sub * sub * .60);
+  vec2 v = uv; if (flat_) v.y += off * step_; else v.x += off * step_; o = vec4(textureLod(tNow, v, 0.).rgb, 1);
 }`;
 
 // Many jittered frames make one fine one.
@@ -181,7 +198,7 @@ void main() {
   vec2 u = uv + uDaze.z * vec2(sin(uv.y * 5.1 + uTime * .83) + .5 * sin(uv.y * 9.7 - uTime * 1.31), sin(uv.x * 4.3 + uTime * .71)) , m = u - .5; u = .5 + m * (1. - uDaze.z * 3.); float edge = dot(m, m), r = uDaze.x * (.75 + 1.3 * edge), lod = max(0., log2(r * uOut.y * .42 + 1e-6)); vec2 g = uDaze.y * vec2(uOut.y / uOut.x, .16) * vec2(1., sin(uTime * .37));
   vec3 c = soft(u + g * .5, r, lod); if (uDaze.y > .0004) c = mix(c, soft(u - g * .5, r, lod), .46); c = sqrt(max(c, 0.));
   o = vec4(c * (1. - uDark), 1.); }`;
-export const SOURCES = [DAZE, COPY, APART, LOW, AO, SSR, SETTLE, AIR, JOIN, TAA, SHRINK, GROW, BLUR, PRINT];
+export const SOURCES = [DAZE, COPY, APART, LOW, AO, SSR, SETTLE, AIR, JOIN, TAA, SHRINK, GROW, BLUR, PRINT], LEAN = [DAZE, COPY, LOW, AIR, JOIN, EDGE, SHRINK, GROW, PRINT]; // what a phone never draws it need not make
 const HALTON = Array.from({length: 32}, (_, i) => [2, 3].map(b => { let f = 1, r = 0, n = i + 1; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b); } return r - .5; }));
 
 export class Film {
@@ -190,10 +207,10 @@ export class Film {
     this.R = renderer; this.S = stage; this.n = 0; this.keep = 0; const U = stage.U, s = stage.side, u = this.u = {uRay: U.uRay, uEye: U.uEye, uJit: U.uJit, uClip: {value: new V2()}, uPx: {value: new V2()}};
     const tex = () => ({value: null}); this.t = {tDepth: tex(), tNormal: tex(), tColour: tex(), tMove: tex(), tLow: tex(), tAO: tex(), tSSR: tex(), tAir: tex(), tWind: tex()};
     this.apart = shader(APART, {t: tex(), tDepth: this.t.tDepth, uClip: u.uClip}); this.low = shader(LOW, {...u, ...this.t}); this.ao = shader(AO, {...u, ...this.t, uReach: {value: .32}, SLICES: {value: 2}, STEPS: {value: 4}}); this.ssr = shader(SSR, {...u, ...this.t, uVP0: {value: new T.Matrix4()}, MARCH: {value: 28}}); this.settle = shader(SETTLE, {t: tex(), tOld: tex(), tMove: this.t.tMove, tLow: this.t.tLow, tNormal: this.t.tNormal, uKeep: {value: 0}});
-    this.air = shader(AIR, {...u, ...this.t, uShadowIn: s.in.uShadow, uShadowOut: s.out.uShadow, uSunIn: s.in.uSun, uSunOut: s.out.uSun, uSunInC: s.in.uSunC, uSunOutC: s.out.uSunC, uSkyAir: U.uHazeC, uLampC: U.uLampC, uGlow: {value: new V3()}, uFlash: U.uFlash, uLamps: {value: stage.lamps}, uAir: {value: new V4()}, uAir2: {value: new V4()}, uField: {value: new V4(0, 0, 1, 1)}, uTime: U.uTime, uClear: {value: 0}, tVeil: tex(), uVeil: {value: 0}, uCells: {value: new V4(1, 1, 1, 1)}, uAt: {value: new V4(0, 0, 0, 1)}, MARCH: {value: 20}});
+    this.air = shader(AIR, {...u, ...this.t, uShadowIn: s.in.uShadow, uShadowOut: s.out.uShadow, uSunIn: s.in.uSun, uSunOut: s.out.uSun, uSunInC: s.in.uSunC, uSunOutC: s.out.uSunC, uSkyAir: U.uHazeC, uLampC: U.uLampC, uGlow: {value: new V3()}, uFlash: U.uFlash, uLamps: {value: stage.lamps}, uAir: {value: new V4()}, uAir2: {value: new V4()}, uField: {value: new V4(0, 0, 1, 1)}, uTime: U.uTime, uClear: {value: 0}, uCalm: {value: +!!this.S.frugal}, tVeil: tex(), uVeil: {value: 0}, uCells: {value: new V4(1, 1, 1, 1)}, uAt: {value: new V4(0, 0, 0, 1)}, MARCH: {value: 20}});
     this.join = shader(JOIN, {...u, ...this.t, uEnvIn: s.in.uEnv, uEnvOut: s.out.uEnv, uRoomA: {value: ROOM[0]}, uRoomB: {value: ROOM[1]}, uProbeIn: s.in.uProbe, uUse: {value: new V3()}});
     this.taa = shader(TAA, {tNow: tex(), tWas: tex(), tMove: this.t.tMove, tDepth: this.t.tDepth, uIn: {value: new V2()}, uOut: {value: new V2()}, uShake: {value: new V2()}, uKeep: {value: 0}});
-    this.shrink = shader(SHRINK, {t: tex(), px: {value: new V2()}, first: {value: 0}}); this.grow = shader(GROW, {t: tex(), u: tex(), px: {value: new V2()}, k: {value: .5}});
+    this.edge = shader(EDGE, {tNow: this.taa.uniforms.tNow, uIn: this.taa.uniforms.uIn}); this.shrink = shader(SHRINK, {t: tex(), px: {value: new V2()}, first: {value: 0}}); this.grow = shader(GROW, {t: tex(), u: tex(), px: {value: new V2()}, k: {value: .5}});
     this.focus = {value: new V4(5, 1, 1, 0)}; this.blur = shader(BLUR, {t: tex(), tLow: this.t.tLow, uFocus: this.focus, px: {value: new V2()}, uFrame: {value: 0}, TAPS: {value: 32}});
     this.print = shader(PRINT, {tColour: tex(), tBlur: tex(), tBloom: tex(), tFlare: tex(), tMove: this.t.tMove, tLow: this.t.tLow, tDepth: this.t.tDepth, uClip: u.uClip, uTube: stage.screenU.uTube, uPic: stage.screenU.uPic, uBow: stage.screenU.uBow, uMotes: stage.screenU.uMotes, uScreenC: {value: new V3()}, uDim: {value: new V2(.88, .55)}, uLean: {value: new V3(.115, -.05, -.015)}, uSunInC: s.in.uSunC, uGleam: {value: new V4()}, tAir: this.t.tAir, uGame: stage.screenU.uGame, uLut: tex(), uLutB: tex(), uStock: {value: 0}, uDust: stage.screenU.uDust, uEnvIn: s.in.uEnv, uRoomA: {value: ROOM[0]}, uRoomB: {value: ROOM[1]}, uProbeIn: s.in.uProbe, uLamps: {value: stage.lamps}, uLampC: U.uLampC, uRoomC: {value: new V3()}, uOut: {value: new V2()}, uIn: {value: new V2()}, uLens: {value: new V4()}, uShow: {value: new V4(1, .035, 0, .35)}, uFx: {value: new V4()}, uRay: U.uRay, uEye: U.uEye, uTint: {value: new V3(1, 1, 1)}, uExpose: {value: 1}, uTime: U.uTime, uFrame: {value: 0}});
     this.daze = shader(DAZE, {t: tex(), uDaze: {value: new V4()}, uDark: {value: 0}, uOut: {value: new V2()}, uTime: U.uTime}); this.dress(day); this.empty = new T.Camera(); this.copy = shader(COPY, {t: tex()});
@@ -202,36 +219,38 @@ export class Film {
   // the air, the lens and the film stock follow the weather
   dress(day) { const n = day.now, a = this.air.uniforms, p = this.print.uniforms; a.uGlow.value.set(...n.glow); a.uAir.value.set(...n.air); a.uAir2.value.set(...n.air2); a.uAir2.value.z = this.blown = (this.blown || 0) + (this.S.dt || 0) * n.air2[1]; /* how far the haze has drifted */ p.uLens.value.set(...n.lens); p.uTint.value.set(...n.tint); p.uLut.value = this.stock(day.stocks[0]); p.uLutB.value = this.stock(day.stocks[1]); p.uStock.value = day.stocks[2]; }
   setTier(t) {
-    this.tier = t; this.use = {ao: t > 1, ssr: t > 1, air: t > 0, blur: t > 2, shutter: t > 1, taa: true};
+    const whole = !this.S.frugal; this.tier = t; this.use = {ao: whole && t > 1, ssr: whole && t > 1, air: t > 0, blur: whole && t > 2, shutter: whole && t > 1, taa: whole}; // nothing of a phone's picture is found by rays in it, and nothing is kept
     const set = (m, d) => { for (const k in d) m.uniforms[k].value = d[k]; };
     set(this.ao, {SLICES: t > 4 ? 3 : 2, STEPS: [2, 2, 3, 4, 4, 6][t]}); set(this.ssr, {MARCH: [8, 8, 16, 24, 32, 48][t]}); set(this.air, {MARCH: [4, 5, 8, 14, 22, 36][t]}); set(this.blur, {TAPS: [8, 8, 16, 24, 40, 56][t]});
-    this.join.uniforms.uUse.value.set(+this.use.ao, +this.use.ssr, +this.use.air); this.print.uniforms.uFx.value.set(+this.use.blur, +this.use.air, 0, 0);
+    this.join.uniforms.uUse.value.set(+this.use.ao, +this.use.ssr, this.use.air ? whole ? 1 : 2 : 0); this.print.uniforms.uFx.value.set(+this.use.blur, +this.use.air, 0, 0);
   }
   size(W, H, scale) {
     const w = Math.max(64, Math.round(W * scale)), h = Math.max(64, Math.round(H * scale)), lean = this.S.frugal, {use} = this, sort = lean ? `${use.ao}${use.ssr}${use.air}` : ''; if (this.W === W && this.H === H && this.w === w && this.h === h && this.sort === sort) return; const out = this.W !== W || this.H !== H;
     const light = lean ? {type: T.UnsignedInt101111Type, format: T.RGBFormat} : {}; // a phone keeps light in half the room wherever nothing is gathered in it: nobody asks these pictures for more than three colours
     Object.assign(this, {W, H, w, h, sort}); for (const k of ['Z', 'P', 'G', 'L', 'lowT', 'aoT', 'ssrT', 'airT']) this[k]?.dispose(); for (const t of this.calm || []) t.dispose(); this.depth?.dispose();
     this.depth = new T.DepthTexture(w, h, T.UnsignedIntType); this.depth.minFilter = this.depth.magFilter = T.NearestFilter;
-    this.P = sealed(w, h, this.depth); this.apart.uniforms.t.value = this.P.texture; this.G = target(w, h, {count: 3}); this.G.textures[2].format = T.RGFormat; for (const i of [1, 2]) this.G.textures[i].minFilter = this.G.textures[i].magFilter = T.NearestFilter;
-    this.L = target(w, h, {...light, depthBuffer: true}); this.L.depthTexture = this.depth; const Z = this.Z = target(w, h, {depthBuffer: true, count: 2}); Z.textures = [this.L.texture, this.G.textures[2]]; Z.depthTexture = this.depth; /* the picture and its movement, for what is drawn into it late */ for (const t of [this.P, this.G, this.L, Z]) this.R.initRenderTarget(t); const a = Math.ceil(w / 2), b = Math.ceil(h / 2), part = (on, o) => lean && !on ? target(1, 1, o) : target(a, b, o); // and has none for what it does not draw
-    this.lowT = target(a, b, {type: T.FloatType, minFilter: T.NearestFilter, magFilter: T.NearestFilter}); this.aoT = part(use.ao, {type: T.UnsignedByteType, format: T.RedFormat}); this.ssrT = part(use.ssr); this.calm = [part(use.ssr), part(use.ssr)]; this.held = 0; this.airT = part(use.air);
-    if (out) { for (const t of [...(this.hist || []), ...(this.chain || []), ...(this.up || []), this.blurT, this.M]) t?.dispose(); this.M = target(W, H, light); this.hist = [target(W, H), target(W, H)]; this.chain = []; this.up = []; let x = W, y = H; for (let i = 0; i < 7 && Math.min(x, y) > 6; i++) { x = Math.ceil(x / 2); y = Math.ceil(y / 2); this.chain.push(target(x, y, light)); this.up.push(target(x, y, light)); } this.blurT = this.S.frugal ? target(1, 1) : target(Math.ceil(W / 2), Math.ceil(H / 2)); /* no phone blurs what is out of focus */ this.keep = 0; }
-    const v = this.t; v.tDepth.value = this.depth; v.tColour.value = this.S.behind.value = this.G.textures[0]; v.tNormal.value = this.G.textures[1]; v.tMove.value = this.G.textures[2]; v.tLow.value = this.lowT.texture; v.tAO.value = this.aoT.texture; v.tSSR.value = this.ssrT.texture; v.tAir.value = this.airT.texture; this.u.uPx.value.set(1 / a, 1 / b);
+    if (lean) { this.P = null; this.G = open(w, h, this.depth); } else { this.P = sealed(w, h, this.depth); this.apart.uniforms.t.value = this.P.texture; this.G = target(w, h, {count: 3}); this.G.textures[2].format = T.RGFormat; for (const i of [1, 2]) this.G.textures[i].minFilter = this.G.textures[i].magFilter = T.NearestFilter; }
+    this.L = target(w, h, {...light, depthBuffer: true}); this.L.depthTexture = this.depth; const Z = this.Z = lean ? this.L : target(w, h, {depthBuffer: true, count: 2}); if (!lean) { Z.textures = [this.L.texture, this.G.textures[2]]; Z.depthTexture = this.depth; } /* the picture and its movement, for what is drawn into it late. A phone does not ask how anything moved */ for (const t of new Set([this.P, this.G, this.L, Z])) if (t) this.R.initRenderTarget(t); const a = Math.ceil(w / 2), b = Math.ceil(h / 2), part = (on, o) => lean && !on ? target(1, 1, o) : target(a, b, o); // and has none for what it does not draw
+    this.lowT = target(a, b, {type: T.FloatType, format: lean ? T.RedFormat : T.RGBAFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter}); this.aoT = part(use.ao, {type: T.UnsignedByteType, format: T.RedFormat}); this.ssrT = part(use.ssr); this.calm = [part(use.ssr), part(use.ssr)]; this.held = 0; this.airT = part(use.air);
+    if (out) { for (const t of [...(this.hist || []), ...(this.chain || []), ...(this.up || []), this.blurT, this.M]) t?.dispose(); this.M = target(W, H, light); this.hist = lean ? [] : [target(W, H), target(W, H)]; this.chain = []; this.up = []; let x = W, y = H; for (let i = 0; i < 7 && Math.min(x, y) > 6; i++) { x = Math.ceil(x / 2); y = Math.ceil(y / 2); this.chain.push(target(x, y, light)); this.up.push(target(x, y, light)); } this.blurT = this.S.frugal ? target(1, 1) : target(Math.ceil(W / 2), Math.ceil(H / 2)); /* no phone blurs what is out of focus */ this.keep = 0; }
+    const v = this.t; v.tDepth.value = this.depth; v.tColour.value = this.S.behind.value = this.G.textures[0]; v.tNormal.value = this.G.textures[lean ? 0 : 1]; v.tMove.value = lean ? null : this.G.textures[2]; v.tLow.value = this.lowT.texture; v.tAO.value = this.aoT.texture; v.tSSR.value = this.ssrT.texture; v.tAir.value = this.airT.texture; this.u.uPx.value.set(1 / a, 1 / b);
   }
+  // what the beer is drawn into first. On a phone there is none until there is a beer
+  get packed() { return this.P ||= sealed(this.w, this.h, this.depth); }
   // one picture
   roll(eye, {expose, shutter = 0, time, mark = () => {}}) {
     const {R, S, w, h, W, H, use} = this, U = S.U, n = this.n++, j = HALTON[n % (this.w < this.W ? 32 : 16)], jx = use.taa ? j[0] * 2 / w : 0, jy = use.taa ? j[1] * 2 / h : 0;
-    U.uJit.value.set(jx, jy, n % 64, time); this.u.uClip.value.set(eye.near, eye.far); const vp = eye.jittered.copy(eye.lens); vp.elements[8] -= jx; vp.elements[9] -= jy; vp.multiply(eye.view);
-    S.aim(eye, vp); R.setRenderTarget(this.P); R.setClearColor(0, 1); R.clear(); R.render(S.scene, this.empty); mark('scene'); pass(R, this.apart, this.G);
+    U.uJit.value.set(jx, jy, use.taa ? n % 64 : 0, time); this.u.uClip.value.set(eye.near, eye.far); const vp = eye.jittered.copy(eye.lens); vp.elements[8] -= jx; vp.elements[9] -= jy; vp.multiply(eye.view);
+    S.aim(eye, vp); R.setRenderTarget(use.taa ? this.P : this.G); R.setClearColor(0, 1); R.clear(); R.render(S.scene, this.empty); mark('scene'); if (use.taa) pass(R, this.apart, this.G);
     pass(R, this.low, this.lowT); if (use.ao) { pass(R, this.ao, this.aoT); mark('ao'); } if (use.ssr) { this.ssr.uniforms.uVP0.value.copy(eye.vp); pass(R, this.ssr, this.ssrT); const [x, y] = this.calm, e = this.settle.uniforms; e.t.value = this.ssrT.texture; e.tOld.value = y.texture; e.uKeep.value = this.keep && this.held ? .92 : 0; this.held = 1; pass(R, this.settle, x); this.t.tSSR.value = x.texture; this.calm = [y, x]; mark('ssr'); } else this.held = 0; if (use.air) { pass(R, this.air, this.airT); mark('air'); }
     pass(R, this.join, this.L); R.setRenderTarget(this.L); R.render(S.late, this.empty);
     if (S.front.visible) { this.copy.uniforms.t.value = this.L.texture; pass(R, this.copy, this.M); S.seen.value = this.M.texture; S.haze.value = this.airT.texture; S.hazy.value = +use.air; R.setRenderTarget(this.L); R.render(S.front, this.empty); } mark('join'); // the windows to the street show the finished picture of the room
     if (this.glass?.on) { this.glass.draw(this, eye); mark('glass'); }
-    const [a, b] = this.hist, t = this.taa.uniforms; t.tNow.value = this.L.texture; t.tWas.value = b.texture; t.uIn.value.set(w, h); t.uOut.value.set(W, H); t.uShake.value.set(j[0], j[1]); t.uKeep.value = this.keep; this.keep = 1; pass(R, this.taa, a); this.hist = [b, a]; mark('taa');
-    let a0 = a; if (this.bits) { this.copy.uniforms.t.value = a.texture; pass(R, this.copy, this.M); for (const m of this.bits.children) m.material.uniforms.uVP.value = eye.vp; R.setRenderTarget(this.M); R.render(this.bits, this.empty); a0 = this.M; mark('bits'); }
+    const [a, b] = this.hist, t = this.taa.uniforms; t.tNow.value = this.L.texture; t.uIn.value.set(w, h); if (use.taa) { t.tWas.value = b.texture; t.uOut.value.set(W, H); t.uShake.value.set(j[0], j[1]); t.uKeep.value = this.keep; this.keep = 1; pass(R, this.taa, a); this.hist = [b, a]; } else pass(R, this.edge, this.M); mark('taa');
+    let a0 = use.taa ? a : this.M; if (this.bits) { if (use.taa) { this.copy.uniforms.t.value = a.texture; pass(R, this.copy, this.M); } for (const m of this.bits.children) m.material.uniforms.uVP.value = eye.vp; R.setRenderTarget(this.M); R.render(this.bits, this.empty); a0 = this.M; mark('bits'); }
     const c = this.chain, q = this.shrink.uniforms; c.forEach((to, i) => { const from = i ? c[i - 1] : a0; q.t.value = from.texture; q.px.value.set(1 / from.width, 1 / from.height); q.first.value = i ? 0 : 1; pass(R, this.shrink, to); });
     if (use.blur) { const x = this.blur.uniforms; x.t.value = c[0].texture; x.px.value.set(2 / W, 2 / H); x.uFrame.value = n % 64; pass(R, this.blur, this.blurT); }
     const g = this.grow.uniforms; let big = c.at(-1); for (let i = c.length - 2; i >= 0; i--) { g.t.value = big.texture; g.u.value = c[i].texture; g.px.value.set(1 / big.width, 1 / big.height); g.k.value = i ? .62 : .75; pass(R, this.grow, this.up[i]); big = this.up[i]; } mark('lens');
-    const p = this.print.uniforms; p.tColour.value = a0.texture; p.tBlur.value = this.blurT.texture; p.tBloom.value = big.texture; p.tFlare.value = this.up[Math.min(2, this.up.length - 2)].texture; p.uOut.value.set(W, H); p.uIn.value.set(w, h); p.uExpose.value = expose; p.uShow.value.z = use.shutter ? shutter : 0; p.uFrame.value = n % 64; const z = this.daze.uniforms, hazy = z.uDaze.value.x > 1e-4 || z.uDark.value > 0; if (hazy && (!this.seen || this.seen.width !== W || this.seen.height !== H)) { this.seen?.dispose(); this.seen = target(W, H, {type: T.UnsignedByteType, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true}); } if (!hazy && this.seen && S.frugal) { this.seen.dispose(); this.seen = null; } pass(R, this.print, hazy ? this.seen : null); if (hazy) { z.t.value = this.seen.texture; z.uOut.value.set(W, H); pass(R, this.daze, null); } mark('print');
+    const p = this.print.uniforms; p.tColour.value = a0.texture; p.tBlur.value = this.blurT.texture; p.tBloom.value = big.texture; p.tFlare.value = this.up[Math.min(2, this.up.length - 2)].texture; p.uOut.value.set(W, H); p.uIn.value.set(w, h); p.uExpose.value = expose; p.uShow.value.z = use.shutter ? shutter : 0; p.uFrame.value = use.taa ? n % 64 : 0; const z = this.daze.uniforms, hazy = z.uDaze.value.x > 1e-4 || z.uDark.value > 0; if (hazy && (!this.seen || this.seen.width !== W || this.seen.height !== H)) { this.seen?.dispose(); this.seen = target(W, H, {type: T.UnsignedByteType, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true}); } if (!hazy && this.seen && S.frugal) { this.seen.dispose(); this.seen = null; } pass(R, this.print, hazy ? this.seen : null); if (hazy) { z.t.value = this.seen.texture; z.uOut.value.set(W, H); pass(R, this.daze, null); } mark('print');
   }
 }

@@ -14,6 +14,7 @@
 //   road.up                  a promise: the black is going, and what is pressed now counts
 //   road.near()              the page is drawn beneath the black, which nobody can see
 //   road.lift()              the black goes, slowly
+//   road.late                what to do when nothing has come for a long time
 //   road.end()               away with it at once, something else has to be said
 (() => {
   'use strict';
@@ -113,8 +114,9 @@
 
   // Nothing behind the black can be pressed. But whoever presses something will hear the street when it opens.
   const press = e => { if (e.type !== 'keydown') e.stopPropagation(); window.cabinet?.wake?.(); }; for (const t of ['pointerdown', 'click']) canvas.addEventListener(t, press); addEventListener('keydown', press);
-  let watch; const wait = () => { clearTimeout(watch); watch = setTimeout(() => document.hidden ? wait() : end(), 60000); }; wait();
-  function part(name, share) { if (!(name in LOADS) || share <= (here[name] || 0)) return; here[name] = Math.min(1, share); wait(); let goal = 0; for (const k in LOADS) goal += LOADS[k] * (here[k] || 0); canvas.setAttribute('aria-valuenow', Math.round(goal * 100)); const all = Object.keys(LOADS).every(k => here[k] === 1); log.push([(performance.now() - t0) / 1000, goal]); if (all) keep(); post({goal, all}); }
+  // If nothing at all has come for so long, nothing will. Then the saloon itself may say what happens (road.late), or the painted one opens
+  let watch, late = 0; const wait = () => { clearTimeout(watch); watch = setTimeout(() => { if (document.hidden) return wait(); window.why?.(`nothing new at ${Math.round(goalNow * 100)} %`); if (!late++ && window.road.late) { wait(); window.road.late(); } else { if (!window.road.late) root.classList.remove('deep'); end(); } }, window.phone ? 40000 : 60000); }; let goalNow = 0; wait();
+  function part(name, share) { if (!(name in LOADS) || share <= (here[name] || 0)) return; here[name] = Math.min(1, share); wait(); let goal = 0; for (const k in LOADS) goal += LOADS[k] * (here[k] || 0); goalNow = goal; canvas.setAttribute('aria-valuenow', Math.round(goal * 100)); const all = Object.keys(LOADS).every(k => here[k] === 1); log.push([(performance.now() - t0) / 1000, goal]); if (all) keep(); post({goal, all}); }
   function still() { if (!window.road.on) return Promise.resolve(); asked ||= (performance.now() - t0) / 1000; return new Promise(r => { const late = setTimeout(r, PATIENCE); rests = () => { clearTimeout(late); setTimeout(r, 60); }; post({rest: true}); }); } // the picture in which they rest has to be on the screen first
   function go() { post({rest: false}); }
   function away() { clearTimeout(watch); removeEventListener('resize', fit); removeEventListener('keydown', press); worker?.terminate(); worker = null; post = () => {}; root.classList.remove('road'); window.road.on = false; }

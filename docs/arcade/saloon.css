@@ -687,6 +687,8 @@ dialog.bound :is(h2, .leaf) { position: absolute; display: block; width: 1px; he
 .deep nav button { background: #140b06a0; border: 1px solid #f6e7c130; box-shadow: none; border-radius: 3px; }
 .deep .playing nav button { background: none; border: none; }
 .deep .expanded.playing :is(.deck, .screen) { display: block; }
+.deep .expanded.playing :is(.cabinet, .legs, .tags) { display: none; } /* the painted machine has no business here */
+@media (orientation: portrait) { .deep #full { display: none; } }
 /* a phone on its side: thumbs do not reach the middle, so they may play from the edges */
 @media (max-height: 520px) and (min-aspect-ratio: 6/5) and (pointer: coarse) {
   .deep .deck::before, .deep .deck::after { display: none; }

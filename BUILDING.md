@@ -103,7 +103,7 @@ node tools/saloon/lite.mjs
 | `blocks.js` | Cuts the large pieces of the scene into blocks and draws only those that can be seen |
 | `pace.js` | What the machine can do: the test drawing, how fast the line is, and focus, battery and pressure. `main.js` decides by it (`suits`, `govern`, `follow`) |
 | `glsl.js`, `pieces.js` | Materials with their scratches and worn edges, window glass, bottles, flames and the picture tube |
-| `film.js` | The game on the round glass with a thin black line between its pixels and a faint glow around the lit ones, ambient occlusion, reflections gathered over many frames, the two street windows, which are drawn last because one looks through their drops and ice into the finished room, light shafts, upscaling, depth of field, bloom and the final grade |
+| `film.js` | The game on the round glass with a thin black line between its pixels and a faint glow around the lit ones, ambient occlusion, reflections gathered over many frames, the two street windows, which are drawn last because one looks through their drops and ice into the finished room, light shafts, upscaling, depth of field, bloom and the final grade. A phone keeps nothing from one picture to the next, or it smears: it draws every dot it shows straight into one picture of colour and distance, smooths the edges within it (`EDGE`), and has no occlusion, gathered reflections, upscaling, depth of field or motion blur at any step |
 | `oracle.js` | The game's own rules for a day on the trail, written down a second time: from the number in its memory that all luck is rolled from it knows the skies and troubles of the coming days, or how likely they are |
 | `trail.js` | Brings the weather of the journey into the saloon a little ahead of the game and blends it without any other limit, lets the wind get up before a tornado, and keeps the hour: how spent the company is by the days since its last camp, its health, its pace and its sick |
 | `days.js` | The ten skies and how they blend, what turns up before anybody sets out, how hard it rains or snows from minute to minute, how deep the snow lies (`pack`, `settle`), and what each hour from dawn to night makes of them. Sun and falling rain or snow never meet: clouds close first, in no less than four seconds (`shut`), and open when nothing falls any more. `grey` and `late` tell the side window how closed the sky is and how much of the evening is in it |
@@ -164,8 +164,8 @@ The page starts at a step that suits the graphics card, measures every frame and
 | `?try=oregon` | A company comes through without a game, once somebody stands at the cabinet. `&left=3` says how many of the five, `&purse=20` how many dollars they have left |
 | `?at=inside` | Starts in front of the cabinet |
 | `?walk=.5` | Holds the walk through the doors |
-| `?lean` | The room as a phone gets it, out of `saloon/lite`: a lighter building, smaller light maps, scans and picture, no 4K land, never finer than step 7, the notebook's pages, the other skies, the postcards and the beer only when they are wanted. `?lean=tiny`, `least`, `small`, `middle` and `large` hold one of the sizes in [phones.js](docs/arcade/saloon/phones.js); they take about 40, 50, 78, 87 and 118 MB, and the notebook, a postcard, the fire or the beer up to 14 MB more while they are out. Plain `?lean` is `small` |
-| `?why` | Writes on the page what the saloon did and why: the card, every step of quality, what a frame costs, why it gave up, and how far the last visit came if it ended without a goodbye. For phones, which have no console |
+| `?lean` | The room as a phone gets it, out of `saloon/lite`: a lighter building, smaller light maps, scans and picture, no 4K land, never finer than step 7, the notebook's pages, the other skies, the postcards and the beer only when they are wanted. `?lean=tiny`, `least`, `small`, `middle` and `large` hold one of the sizes in [phones.js](docs/arcade/saloon/phones.js); they take about 42, 50, 71, 81 and 97 MiB, and the notebook, a postcard, the fire or the beer up to 20 MiB more while they are out. Plain `?lean` is `small` |
+| `?why` | Writes on the page what the saloon did and why: the card, every step of quality, what a frame costs, why it gave up, and how far the last visit came if it ended without a goodbye. It lies over the loading screen and also says when a script could not be read. For phones, which have no console |
 | `?flat` | Opens the painted saloon |
 | `?dry` | The game's sound straight out of the console, without the box and the room, to compare |
 
@@ -178,6 +178,8 @@ node tools/saloon/card.mjs card.png
 node tools/saloon/card.mjs social.png "weather=after&time=sunset&hold&quality=5" 1280x640
 ```
 
+Every script of the saloon gets the version at the top of [index.html](docs/index.html) (`window.page`) behind its name, by an import map. Raise it whenever one of them changes: a browser keeps files for ten minutes, and old and new ones do not fit together. [page.mjs](tools/tests/page.mjs) checks that the page knows them all. Nothing in the load may wait without an end: some drivers never say that a shader is done (`patient` in `stage.js`), some browsers have no sound, and if nothing has come for 40 seconds on a phone, or a minute elsewhere, the painted saloon opens.
+
 [weigh.mjs](tools/saloon/weigh.mjs) counts every texture, buffer and unpacked picture while the page loads as an iPhone would load it, and [falls.mjs](tools/saloon/falls.mjs) takes the graphics card away from it and looks at what the next visit gets. [phones.mjs](tools/tests/phones.mjs) tries the rules for that without a browser. [walk.mjs](tools/saloon/walk.mjs) measures how evenly the company on the loading screen walks, and says when something else keeps the computer busy. [still.mjs](tools/saloon/still.mjs) watches every frame after the curtain, over a slow line and on a phone: nothing in the room may get sharper while somebody looks. What Chrome allocates here is not quite what Safari takes on a phone, so keep well below:
 
 ```sh
@@ -186,6 +188,7 @@ node tools/saloon/falls.mjs
 node tools/saloon/still.mjs
 node tools/saloon/walk.mjs --phone
 node tools/tests/phones.mjs
+node tools/tests/page.mjs
 ```
 
 [gale.mjs](tools/saloon/gale.mjs) looks into the wind in the street: whether air piles up or blows through wood, how fast things fall and where they gather, and what each level costs. Run it after any change to `gale.js`, `cost` with nothing else on the card:

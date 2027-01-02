@@ -16,23 +16,42 @@
   <link rel="canonical" href="https://bateske.github.io/CascadePathFX/">
   <link rel="icon" type="image/webp" href="arcade/icon.webp?v=1.1.1">
   <link rel="preload" href="arcade/CascadeWood.woff?v=1.1.1" as="font" type="font/woff" crossorigin>
-  <link rel="stylesheet" href="arcade/saloon.css?v=1.2.1">
+  <link rel="stylesheet" href="arcade/saloon.css?v=1.2.2">
   <script>
     // Phones and tablets get a leaner saloon (saloon/phones.js), and ask for its files from the start.
     window.phone = /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1;
     // The real saloon needs WebGL 2. Without it, or with ?flat, the painted one opens as before.
     if (window.WebGL2RenderingContext && 'noModule' in document.createElement('script') && !/[?&]flat\b/.test(location.search)) document.documentElement.classList.add('deep');
+    // The saloon's version. It stands behind the name of every one of its scripts, or a browser that still has old ones would mix them with new ones, and nothing would start.
+    window.page = '1.2.4';
+    // ?why writes on the page what it did and why, for a phone has no console. It lies over the loading screen and outlives a reload.
+    if (/[?&]why\b/.test(location.search)) {
+      const pre = document.createElement('pre'); let all = ''; try { all = sessionStorage.getItem('saloon-why') || ''; } catch {}
+      pre.style.cssText = 'position:fixed;left:0;bottom:0;margin:0;padding:6px;max-width:100%;box-sizing:border-box;white-space:pre-wrap;font:10px/1.3 monospace;color:#fff;background:#000b;z-index:2147483647;pointer-events:none';
+      window.why = what => { all += `${(performance.now() / 1000).toFixed(1)} ${what}\n`; try { sessionStorage.setItem('saloon-why', all); } catch {} pre.textContent = all.split('\n').slice(-26).join('\n'); const to = document.body || document.documentElement; if (pre.parentNode !== to) to.append(pre); };
+      why('-- page ' + page); addEventListener('unhandledrejection', e => why('error ' + (e.reason?.message || e.reason)));
+      addEventListener('error', e => why('error ' + (e.message || 'could not load ' + (e.target.src || e.target.href))), true);
+    }
     // Everything the building begins with is sent for at once, not when the script before it has been read (larder.js).
     if (document.documentElement.classList.contains('deep')) {
-      for (const n of 'main pace blocks stage film weather gale days trail sound steps beasts weed touch dust burn glove larder glsl pieces fire glass mist frost geometry paper strings encore songs tips props crowd sheets engraver cards postcard jubilee trip duet applause beer mug brew notebook leaf ribbon room oracle puff pack slide pour stupor ember phones vendor/three vendor/meshopt'.split(' ')) {
-        const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = 'arcade/saloon/' + n + '.js' + (n === 'main' ? '?v=1.2.3' : ''); document.head.append(l);
-      }
+      const scripts = 'main pace blocks stage film weather gale days trail sound steps beasts weed touch dust burn glove larder glsl pieces fire glass mist frost geometry paper strings encore songs tips props crowd sheets engraver cards postcard jubilee trip duet applause beer mug brew notebook leaf ribbon room oracle puff pack slide pour stupor ember phones vendor/three vendor/meshopt'.split(' ').map(n => 'arcade/saloon/' + n + '.js');
+      const maps = !!HTMLScriptElement.supports?.('importmap'), named = f => maps || /\/main\./.test(f) ? f + '?v=' + page : f;
+      if (maps) { const m = document.createElement('script'); m.type = 'importmap'; m.textContent = JSON.stringify({imports: Object.fromEntries(scripts.map(f => ['./' + f, './' + named(f)]))}); document.head.append(m); }
+      for (const f of scripts) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = named(f); document.head.append(l); }
+      // If its scripts do not fit together all the same, they are fetched anew, once. If that does not help either, the painted saloon opens. main.js says that it has begun.
+      window.astray = () => {
+        if (window.begun) return; window.begun = true; let again = false; try { again = !sessionStorage.getItem('saloon-fresh'); sessionStorage.setItem('saloon-fresh', '1'); again &&= !!sessionStorage.getItem('saloon-fresh'); } catch {}
+        window.why?.(again ? 'its scripts do not fit together: once more, all of them new' : 'its scripts do not fit together: the painted saloon');
+        if (again) Promise.all(scripts.map(f => fetch(named(f), {cache: 'reload'}).catch(() => {}))).then(() => location.reload());
+        else { document.documentElement.classList.remove('deep'); window.road?.end(); }
+      };
+      addEventListener('error', e => { if (/importing binding|does not provide an export|ambiguous/i.test(e.message || '') || e.error instanceof SyntaxError && /\/arcade\/saloon\//.test(e.filename || '')) astray(); });
       window.larder = {}; const lite = window.phone || /[?&]lean\b/.test(location.search) ? 'lite/' : ''; for (const n of ['scene.json', 'scene.bin', 'light/light.json', 'light/corners.bin'].map(n => lite + n)) (window.larder[n] = fetch('arcade/saloon/' + n).then(r => { if (!r.ok) throw new Error(n); return r.blob(); })).catch(() => {});
     }
   </script>
 </head>
 <body>
-  <script src="arcade/road.js?v=1.3.0"></script>
+  <script src="arcade/road.js?v=1.3.1"></script>
   <canvas id="film" aria-hidden="true"></canvas>
   <div class="stage room" aria-hidden="true"></div>
   <div class="shade" aria-hidden="true"></div>
@@ -81,7 +100,7 @@
         <img class="cabinet" src="arcade/cabinet.webp?v=1.1.1" width="1500" height="1560" loading="lazy" alt="A plain arcade cabinet built from wooden planks.">
       </picture>
       <div class="screen">
-        <script src="arcade/saloon.js?v=1.2.1" onerror="credit.textContent='The page did not arrive whole. Reload it to try again.'"></script>
+        <script src="arcade/saloon.js?v=1.2.2" onerror="credit.textContent='The page did not arrive whole. Reload it to try again.'"></script>
         <iframe id="player" title="Cascade Path FX, running in the Ardens emulator" src="arcade/player.html?v=1.2.2" allow="autoplay" tabindex="-1"></iframe>
       </div>
       <div class="deck">
@@ -128,6 +147,6 @@
     <button id="back" autofocus>Back</button>
   </dialog>
   <button id="home" type="button">Back to the game</button>
-  <script type="module" src="arcade/saloon/main.js?v=1.2.3" onerror="document.documentElement.classList.remove('deep'); window.road?.end()"></script>
+  <script type="module" src="arcade/saloon/main.js?v=1.2.4" onerror="window.astray?.()"></script>
 </body>
 </html>

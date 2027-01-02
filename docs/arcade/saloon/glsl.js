@@ -1,6 +1,7 @@
 // The physics that every shader shares, then the one material the whole building is made of.
 export const FULL = `precision highp float; in vec3 position; out vec2 uv; void main() { uv = position.xy * .5 + .5; gl_Position = vec4(position.xy, 0., 1.); }`;
 
+import {lean} from './phones.js';
 export const COMMON = `
 precision highp float; precision highp int; precision highp sampler2D; precision highp sampler2DArray; precision highp sampler3D; precision highp samplerCube;
 #define PI 3.14159265
@@ -29,9 +30,15 @@ vec3 envBrdf(vec3 f0, float r, float nv) { vec4 c = r * vec4(-1, -.0275, -.572, 
 
 // Soft sunlight: look for what stands in the way first, then blur by how far away it is.
 export const SHADOW = `
-struct Sun { mat4 m; vec4 size; vec3 dir; vec2 k; }; // size: -, metres of depth, softness, on. k: map widths per metre
+struct Sun { mat4 m; vec4 size; vec3 dir; vec2 k; }; // size: metres in one point of the map, on a phone; metres of depth, softness, on. k: map widths per metre
+// A phone keeps no earlier picture that would even out a handful of guesses, and its map is coarse. So it weighs the sixteen points round it, always the same way: no grain, no steps
+float smooth_(sampler2D map, vec2 u, float z) {
+  vec2 n = vec2(textureSize(map, 0)), p = u * n - .5, i = floor(p), f = p - i, g = 1. - f; vec2 w[4] = vec2[4](g * g * g / 6., (4. - 6. * f * f + 3. * f * f * f) / 6., (4. - 6. * g * g + 3. * g * g * g) / 6., f * f * f / 6.); float lit = 0.;
+  for (int y = 0; y < 4; y++) for (int x = 0; x < 4; x++) lit += w[x].x * w[y].y * step(z, texelFetch(map, clamp(ivec2(i) + ivec2(x, y) - 1, ivec2(0), ivec2(n) - 1), 0).r); return lit;
+}
 float sunlit(sampler2D map, Sun s, vec3 p, vec3 n, float turn, int taps) {
   if (s.size.w < .5) return 0.;
+  if (s.size.x > 0. && taps > 1) { vec4 q = s.m * vec4(p + n * s.size.x * 1.1, 1.); vec3 c = q.xyz * .5 + .5; if (any(lessThan(c, vec3(.001))) || any(greaterThan(c, vec3(.999)))) return 1.; return smooth_(map, c.xy, c.z - .010 / s.size.y); }
   vec4 q = s.m * vec4(p + n * .012, 1.); vec3 c = q.xyz * .5 + .5; if (any(lessThan(c, vec3(.001))) || any(greaterThan(c, vec3(.999)))) return 1.;
   float bias = .006 / s.size.y, sum = 0., k = 0., reach = .035 * s.size.z; int look = taps > 8 ? 8 : 4;
   for (int i = 0; i < look; i++) { float d = textureLod(map, c.xy + vogel(i, look, turn) * reach * s.k, 0.).r; if (d < c.z - bias) { sum += d; k++; } }
@@ -45,9 +52,10 @@ float sunray(sampler2D map, Sun s, vec3 p) { if (s.size.w < .5) return 0.; vec4 
 
 // Everything the film needs to know of a point fits one pixel of 128 bits: colour, slope, roughness, shine
 // and movement. (Three pictures at once would be simpler, but Windows then builds every shader a second time.)
-export const SEAL = `vec4 o0, o1, o2; layout(location = 0) out highp uvec4 sealed;
+// A phone asks for none of that: it only wants the colour and how far away it is, and less than nothing for a pane, and has them in one picture of half the size.
+export const SEAL = lean ? `vec4 o0, o1, o2; layout(location = 0) out vec4 sealed; void seal() { float z = gl_FragCoord.z > .99999 ? 60. : 1. / gl_FragCoord.w; sealed = vec4(min(o0.rgb, vec3(6e4)), o1.w < 0. ? -z : z); }` : `vec4 o0, o1, o2; layout(location = 0) out highp uvec4 sealed;
 void seal() { uint r = uint(clamp(o1.z, 0., 1.) * 255. + .5), s = o1.w < 0. ? 0u : 1u + uint(sqrt(clamp(o1.w, 0., 1.)) * 254. + .5); vec3 c = min(o0.rgb, vec3(6e4)); sealed = uvec4(packHalf2x16(c.rg), packHalf2x16(vec2(c.b, 0)) & 0xffffu | r << 16 | s << 24, packSnorm2x16(o1.xy), packHalf2x16(o2.xy)); }`;
-export const OPEN = `uniform highp usampler2D t; vec3 colourOf(uvec4 a) { return vec3(unpackHalf2x16(a.x), unpackHalf2x16(a.y).x); }`;
+export const OPEN = lean ? `uniform highp sampler2D t; vec3 colourOf(vec4 a) { return a.rgb; }` : `uniform highp usampler2D t; vec3 colourOf(uvec4 a) { return vec3(unpackHalf2x16(a.x), unpackHalf2x16(a.y).x); }`;
 
 // Lying snow. aD: how much of it there is at this point when all of it is there (stage.js)
 export const LYING = `#ifdef PACKED

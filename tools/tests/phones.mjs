@@ -17,8 +17,8 @@ assert.equal(visits(false, 'bye', 'well', 'bye'), 'whole whole whole');
 assert.equal(visits(false, 'cut', 'cut', 'bye', 2 * DAY, 'bye'), 'whole large painted whole');
 assert.equal(visits(false, 'cut', DAY / 2, 'bye'), 'whole whole', 'a computer that was switched off has not fallen');
 
-for (const junk of [undefined, null, 5, 'x', {}, {at: T, on: true, fell: 1}, {v: 2, at: T + DAY, on: true, size: 2}, {v: 2, at: T, size: 77, on: false}, {v: 2, at: T, size: -3, on: false}]) { const k = arrive(junk, T + 1, true); assert.ok(SIZES[k.size] && k.fell === 0, JSON.stringify(junk)); }
-assert.equal(arrive({v: 2, at: T, on: true, size: 1, stage: 'mirrors'}, T + 9e5, true).ended, 'mirrors');
+for (const junk of [undefined, null, 5, 'x', {}, {at: T, on: true, fell: 1}, {v: 3, at: T + DAY, on: true, size: 2}, {v: 3, at: T, size: 77, on: false}, {v: 3, at: T, size: -3, on: false}]) { const k = arrive(junk, T + 1, true); assert.ok(SIZES[k.size] && k.fell === 0, JSON.stringify(junk)); }
+assert.equal(arrive({v: 3, at: T, on: true, size: 1, stage: 'mirrors'}, T + 9e5, true).ended, 'mirrors');
 let k = arrive(null, T, true), n = 0; while (k.fell < 2) { k = less(k, T); assert.ok(++n < 9); } assert.equal(n, 2);
 
 for (const s of SIZES) { const to = small(s); for (const f of ['scene.bin', 'scene.json', 'light/light.json', 'tex/board.webp', 'cards/small.webp', 'notebook/1.webp']) assert.ok(to(f), f); for (const f of ['tex/half/pine.webp', 'tex/wide-1.webp', 'cards/places.json']) assert.ok(!to(f), f); }

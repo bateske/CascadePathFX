@@ -31,8 +31,27 @@ export function prime(renderer, list) {
   const s = new T.Scene(); for (const q of list) { const [vertexShader, fragmentShader, defines = {}] = Array.isArray(q) ? q : [FULL, q]; s.add(new T.Mesh(tri, new T.RawShaderMaterial({glslVersion: T.GLSL3, vertexShader, fragmentShader, defines, uniforms: {}}))); }
   return renderer.compileAsync(s, still);
 }
+// three asks the driver every ten milliseconds whether it is done, and would ask for ever. Some never say so, and the load would stand still. So a
+// driver is given something tiny first and has to say that it is done when it is. From one that does not, or keeps quiet for too long, the programs
+// are demanded one after the other: that holds up the page a little, but it always comes to an end.
+export function patient(R, asks, note = () => {}) {
+  const gl = R.getContext(), nap = t => new Promise(r => setTimeout(r, t)), DONE = gl.getExtension('KHR_parallel_shader_compile')?.COMPLETION_STATUS_KHR; let deaf = false;
+  if (DONE) { const p = gl.createProgram(), parts = [[gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(0); }'], [gl.FRAGMENT_SHADER, 'void main() { gl_FragColor = vec4(1); }']].map(([t, s]) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(p, x); return x; }); gl.linkProgram(p); deaf = gl.getProgramParameter(p, gl.LINK_STATUS) && !gl.getProgramParameter(p, DONE); gl.deleteProgram(p); for (const x of parts) gl.deleteShader(x); if (deaf) note('the driver does not say when a shader is done'); }
+  const program = m => R.properties.get(m).currentProgram;
+  R.compileAsync = async (scene, camera, into = null) => {
+    const left = new Set(R.compile(scene, camera, into)); gl.flush(); let asked = 0;
+    while (!gl.isContextLost()) {
+      const n = left.size; if (!deaf || !DONE) for (const m of left) { const p = program(m); if (!p || p.isReady()) left.delete(m); } if (!left.size) break; asked = left.size < n ? 0 : asked + 1;
+      if (!deaf && asked > asks) { deaf = true; note(`the driver keeps quiet about ${left.size} of its shaders`); } if (!deaf) { await nap(10); continue; }
+      for (const m of left) { const p = program(m); if (p) gl.getProgramParameter(p.program, gl.LINK_STATUS); await nap(4); } break;
+    }
+    return scene;
+  };
+}
 // one pixel of 128 bits for all that is known of a point, and its depth
 export function sealed(w, h, depth) { const t = target(w, h, {type: T.UnsignedIntType, format: T.RGBAIntegerFormat, internalFormat: 'RGBA32UI', minFilter: T.NearestFilter, magFilter: T.NearestFilter, depthBuffer: true}); t.depthTexture = depth; return t; }
+// the same for a phone: colour and distance as they are
+export function open(w, h, depth) { const t = target(w, h, {depthBuffer: true}); t.depthTexture = depth; return t; }
 export const target = (w, h, o = {}) => new T.WebGLRenderTarget(w, h, {type: T.HalfFloatType, format: T.RGBAFormat, minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false, ...o});
 
 export class Eye { // a camera that remembers where it was
@@ -265,7 +284,7 @@ export class Stage {
   setTier(t) { this.U.uMarch.value = [0, 0, 6, 8, 11, 14][t];
     this.tier = t; const taps = [4, 6, 8, 12, 16, 24][t], res = this.frugal ? this.frugal.shadow : [1024, 1024, 1536, 2048, 3072, 4096][t];
     this.U.uTaps.value = taps; this.U.uDeep.value = +(t > 3); this.U.uPath.value = [8, 10, 14, 18, 24, 32][t];
-    if (this.shadowRes !== res) { this.shadowRes = res; for (const s of ['in', 'out']) { this[`map-${s}`]?.dispose(); const r = this[`map-${s}`] = new T.WebGLRenderTarget(res, res, {type: T.UnsignedByteType, format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false}); r.depthTexture = new T.DepthTexture(res, res, this.frugal ? T.UnsignedShortType : T.FloatType); r.depthTexture.minFilter = r.depthTexture.magFilter = T.NearestFilter; this.side[s].uShadow.value = r.depthTexture; } this.shadowsOld = true; }
+    if (this.shadowRes !== res) { this.shadowRes = res; for (const s of ['in', 'out']) { this[`map-${s}`]?.dispose(); if (this.frugal) this.sun[s].size.x = 1 / (res * Math.min(this.sun[s].k.x, this.sun[s].k.y)); const r = this[`map-${s}`] = new T.WebGLRenderTarget(res, res, {type: T.UnsignedByteType, format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter, generateMipmaps: false}); r.depthTexture = new T.DepthTexture(res, res, this.frugal ? T.UnsignedShortType : T.FloatType); r.depthTexture.minFilter = r.depthTexture.magFilter = T.NearestFilter; this.side[s].uShadow.value = r.depthTexture; } this.shadowsOld = true; }
   }
   // Drawn again when something has moved, and not at all while there is no sun to throw them
   shadows(all) { const due = this.due ||= {}; if (this.shadowsOld) due.in = due.out = true; this.shadowsOld = false; for (const s of ['in', 'out']) { if (!all && (!due[s] || this.sun[s].size.w < .5)) continue; due[s] = false; this.soft.uLight.value.copy(this.sun[s].m); this.renderer.setRenderTarget(this[`map-${s}`]); this.renderer.clear(); this.renderer.render(this.casts[s], still); } }
@@ -296,7 +315,7 @@ export class Stage {
   // What a mirror in the middle of the room, or of the street, would see.
   capture(which) { for (const _ of this.capturing(which, true)); }
   *capturing(which, now) {
-    const R = this.renderer, N = this.tier > 2 ? 512 : 256, U = this.U; if (this.booth?.N !== N) { const b = this.booth; if (b) { b.raw.dispose(); b.flat.dispose(); b.far.dispose(); } const far = new T.DepthTexture(N, N, T.FloatType); far.minFilter = far.magFilter = T.NearestFilter; this.booth = {N, far, flat: sealed(N, N, far), raw: new T.WebGLCubeRenderTarget(N, {type: T.HalfFloatType, generateMipmaps: false, minFilter: T.LinearMipmapLinearFilter, depthBuffer: true})}; } /* kept for the next time */ const {raw, flat, far} = this.booth; raw.texture.generateMipmaps = false;
+    const R = this.renderer, N = this.frugal ? Math.max(128, this.frugal.mirror) : this.tier > 2 ? 512 : 256, U = this.U; if (this.booth?.N !== N) { const b = this.booth; if (b) { b.raw.dispose(); b.flat.dispose(); b.far.dispose(); } const far = new T.DepthTexture(N, N, T.FloatType); far.minFilter = far.magFilter = T.NearestFilter; this.booth = {N, far, flat: this.frugal ? open(N, N, far) : sealed(N, N, far), raw: new T.WebGLCubeRenderTarget(N, {type: T.HalfFloatType, generateMipmaps: false, minFilter: T.LinearMipmapLinearFilter, depthBuffer: true})}; } /* kept for the next time */ const {raw, flat, far} = this.booth; raw.texture.generateMipmaps = false;
     const F = [[[1, 0, 0], [0, -1, 0]], [[-1, 0, 0], [0, -1, 0]], [[0, 1, 0], [0, 0, 1]], [[0, -1, 0], [0, 0, -1]], [[0, 0, 1], [0, -1, 0]], [[0, 0, -1], [0, -1, 0]]], eye = new Eye(), jit = new V4();
     if (!this.dark) { this.dark = new T.WebGLCubeRenderTarget(1, {type: T.HalfFloatType}); } for (const s of ['in', 'out']) if (!this.side[s].uEnv.value) this.side[s].uEnv.value = this.dark.texture;
     const face = this.face ||= shader(FACE_OF, {t: {value: null}, d: {value: null}}, {depthTest: true, depthWrite: true, depthFunc: T.AlwaysDepth});
