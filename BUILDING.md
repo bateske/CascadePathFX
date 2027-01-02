@@ -105,7 +105,7 @@ node tools/saloon/lite.mjs
 | `glsl.js`, `pieces.js` | Materials with their scratches and worn edges, window glass, bottles, flames and the picture tube |
 | `film.js` | The game on the round glass with a thin black line between its pixels and a faint glow around the lit ones, ambient occlusion, reflections gathered over many frames, the two street windows, which are drawn last because one looks through their drops and ice into the finished room, light shafts, upscaling, depth of field, bloom and the final grade. A phone keeps nothing from one picture to the next, or it smears: it draws every dot it shows straight into one picture of ten bits a colour, looks at two points of it wherever something ends (`many` in `phones.js`), so that edges have no steps, and has no occlusion, gathered reflections, upscaling, depth of field or motion blur at any step |
 | `oracle.js` | The game's own rules for a day on the trail, written down a second time: from the number in its memory that all luck is rolled from it knows the skies and troubles of the coming days, or how likely they are |
-| `trail.js` | Brings the weather of the journey into the saloon a little ahead of the game and blends it without any other limit, lets the wind get up before a tornado, and keeps the hour: how spent the company is by the days since its last camp, its health, its pace and its sick |
+| `trail.js` | Turns the chance weather of the street into spring from the door on (`enter`, `press`: how many seconds each step has), brings the weather of the journey into the saloon a little ahead of the game and blends it without any other limit, lets the wind get up before a tornado, and keeps the hour: how spent the company is by the days since its last camp, its health, its pace and its sick |
 | `days.js` | The ten skies and how they blend, what turns up before anybody sets out, how hard it rains or snows from minute to minute, how deep the snow lies (`pack`, `settle`), and what each hour from dawn to night makes of them. Sun and falling rain or snow never meet: clouds close first, in no less than four seconds (`shut`), and open when nothing falls any more. `grey` and `late` tell the side window how closed the sky is and how much of the evening is in it |
 | `weather.js` | The wind and what it carries, lightning |
 | `gale.js` | The wind in the street for fast cards: air in a box of cells around the front of the house, solved on the graphics card, and the rain, snow and sand that it carries. `main.js` decides how fine it is (`WINDS`, `breeze`, `blow`) |
@@ -206,6 +206,8 @@ The page finds the weather by reading the game's journal out of the emulator's m
 node tools/saloon/journal.mjs
 node tools/saloon/fate.mjs
 ```
+
+The first one is joined by [spring.mjs](tools/saloon/spring.mjs), which walks in out of the snow and tells whether it is spring by the first day on the trail: `node tools/saloon/spring.mjs`. Run it after any change to how the skies blend.
 
 The second one plays four trips and compares every day with what `oracle.js` said about it beforehand. Run it after any change to the rules for weather, incidents, supplies or health: they are written down again in that file.
 

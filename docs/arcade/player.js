@@ -161,7 +161,21 @@
   // miles, which trouble it is, what came of it, which page is open, which film is running. The saloon reckons with them what comes next
   // (saloon/oracle.js). The linker decides where they are: node tools/saloon/fate.mjs looks them up and compares.
   const BESIDE = { seed: -508, film: -505, word: -70, hour: -69, stretch: -68, note: -65, cause: -47, mode: -46 };
-  let book = 0, from = 0, upto = 4e6, astray = 0, sought = 0;
+  let book = 0, from = 0, upto = 4e6, astray = 0, sought = 0, low = 0, near = false, spare = 0, last = 0;
+  const LOW = 1048576; // the game's own memory lies down here, and the emulator's copies of what it has saved far above
+
+  // What lies beside the journal. As long as these say something that can be, they are what they should be.
+  function beside(m, p) {
+    const o = {};
+    for (const k in BESIDE) o[k] = m[p + BESIDE[k]];
+    o.seed |= m[p + BESIDE.seed + 1] << 8;
+    return o.word < 4 && o.hour <= 145 && o.stretch < 100 && o.mode < 33 && o.seed ? o : null;
+  }
+  // A saved copy reads like the journal and never changes again. Only the real one has the rest of the game beside it
+  function seek(m, a, b) {
+    for (let p = Math.max(a, 508); p < b; p++) if (m[p + 32] > 64 && m[p + 32] < 91 && written(m, p)) { if (beside(m, p)) return p; spare ||= p; }
+    return 0;
+  }
 
   function written(m, p) {
     const day = m[p + 84];
@@ -180,13 +194,27 @@
     const now = performance.now();
     if (book && !written(m, book)) { astray ||= now; if (now - astray > 10000) book = 0; } // Ten seconds of nonsense: look again.
     if (!book && now < sought) return null;
+    if (book && now >= sought && !beside(m, book)) { // Not the best there could be: the low ones are still looked through.
+      sought = now + 100;
+      book = seek(m, low, low + 262144) || book;
+      low = (low + 262144) % LOW;
+    }
     if (!book) {
       sought = now + 100;
-      // A quarter of a megabyte at a time costs about a millisecond.
-      const end = Math.min(from + 262144, m.length - JOURNAL);
-      for (let p = from; p < end; p++) if (m[p + 32] > 64 && m[p + 32] < 91 && written(m, p)) { book = p; break; }
-      from = book || end >= Math.min(upto, m.length - JOURNAL) ? 0 : end;
-      if (!book && !from) upto = upto > m.length ? 4e6 : upto * 2;
+      // A quarter of a megabyte at a time costs about a millisecond. Every other time it is the low ones again: a journey
+      // may begin at any moment, and the long way round takes most of a minute.
+      const all = m.length - JOURNAL;
+      if (near = !near) { book = seek(m, low, Math.min(low + 262144, all)); low = (low + 262144) % LOW; }
+      else {
+        const end = Math.min(from + 262144, all);
+        book = seek(m, from, end);
+        from = book || end >= Math.min(upto, all) ? 0 : end;
+        if (!book && !from) {
+          // Twice round and nothing better: a cartridge that is laid out differently. Then there is only the journal itself.
+          if (spare && spare === last) book = spare;
+          last = spare; spare = 0; upto = upto > m.length ? 4e6 : upto * 2;
+        }
+      }
       astray = 0;
     }
     if (!book || !written(m, book)) return null;
@@ -200,11 +228,7 @@
       health += hp / 100;
       if (m[book + 72 + i]) sick++;
     }
-    const near = {};
-    for (const k in BESIDE) near[k] = m[book + BESIDE[k]];
-    near.seed |= m[book + BESIDE.seed + 1] << 8;
-    // As long as these say something that can be, they are what they should be.
-    const fate = near.word < 4 && near.hour <= 145 && near.stretch < 100 && near.mode < 33 && near.seed ? { ...near, raw: m.slice(book, book + 193) } : null;
+    const o = beside(m, book), fate = o && { ...o, raw: m.slice(book, book + 193) };
     return { fate, trip: m[book + 90], sky: m[book + 88], month: m[book + 83], day: m[book + 84], pace: m[book + 85], news: m[book + 177] <= 60 ? [m[book + 177], word(161), m[book + 178], word(163)] : null, elapsed: word(22), miles: word(24), living, health: living ? health / living : 0, sick };
   }
 

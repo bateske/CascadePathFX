@@ -84,7 +84,7 @@ export class Day {
   constructor(name, {hold = false, time} = {}) {
     this.fury = this.loom = this.doom = 0; this.rage = null; this.stays = time in TIME || hold; this.hour = TIME[time] ?? (hold ? TIME.evening : .13 + Math.random() * .34); this.pace = 1 / LONG; this.goal = null; this.haste = this.rush = false; this.camp = 0; // the hour runs on from one day into the next: 1.2 is the second morning
     this.first = WEATHER[name]; this.from = this.to = name; this.k = 1; this.hold = hold; this.t = 0; this.left = 45 + Math.random() * 30; this.over = 55; this.year = (HOME[name] ?? {cloud: 1.6, after: 2.4, bright: 3.3, thaw: 0}[name] ?? 1) / 4;
-    this.asked = null; this.led = false; this.grip = 0; this.long = 55; this.much = Object.fromEntries(NAMES.map(n => [n, +(n === name)])); this.half = {...this.much};
+    this.asked = null; this.hurry = 0; /* seconds in which another season has to be there, while trail.js says so */ this.led = false; this.grip = 0; this.long = 55; this.much = Object.fromEntries(NAMES.map(n => [n, +(n === name)])); this.half = {...this.much};
     this.tick = 0; this.seed = Math.random() * 900; this.lay(name); this.now = {fall: {rain: 0, snow: 0, dust: 0, drip: 0}}; this.changed = 0; this.frost = name === 'snow' ? .34 : name === 'bright' ? .80 : 0; this.steam = this.first.steam; this.mix();
   }
   // What lies outside when nobody has seen it fall. pack: how deep the snow is; 1 is a good day of it
@@ -92,6 +92,7 @@ export class Day {
   // It grows by what falls, a few minutes for a deep one and one for a blizzard, and goes by what the sky does to it
   settle(dt) {
     const m = this.much, cold = Math.min(1, m.snow + m.bright), warm = NAMES.reduce((s, n) => s + m[n] * (MELT[n] || 0), 0); let p = this.pack; p += dt * this.now.fall.snow / 95 * smooth((MOST - p) / .3); if (cold > .6 && p < .42) p += dt * cold / 60; /* on the trail one drives into a land where it lies already */
+    const ask = this.hurry && this.asked; if (ask && (ask.snow || 0) + (ask.bright || 0) < .3) p -= dt * 2 * MOST / this.hurry * (1 - cold); // the deepest drift is gone when the sky is there
     this.pack = Math.max(0, p - dt * warm); this.ground[1] = smooth(this.pack / .2);
   }
   get season() { return Math.floor(this.year * 4) % 4; } // spring, summer, autumn, winter
@@ -102,7 +103,7 @@ export class Day {
   choose() { const here = this.season, o = Object.entries(NEXT[this.to]).map(([n, w]) => [n, w[here]]), sum = o.reduce((s, x) => s + x[1], 0); let r = Math.random() * sum; for (const [n, w] of o) if ((r -= w) <= 0) return n; return o[0][0]; }
   // Somebody else knows better: so much of every weather, asked for again and again (trail.js). It is given way to slowly the
   // first time, and at once from then on. Without a word from them the sky takes itself back, just as slowly.
-  lead(asked, long = 55) { if (asked) { if (!this.led) { this.led = true; this.long = long; } this.asked = asked; } else if (this.led) { this.led = false; this.long = 45; let best = this.to; for (const n of NAMES) if (this.much[n] > this.much[best]) best = n; if (best === 'storm') best = 'rain'; this.from = this.to = best; this.k = 1; this.coming = null; this.left = 40 + Math.random() * 60; } }
+  lead(asked, long = 55) { if (asked) { for (const n in asked) if (asked[n] > .01 && !(this.asked?.[n] > .01)) this.ready?.(n); /* its picture may still have to be fetched */ if (!this.led) { this.led = true; this.long = long; } this.asked = asked; } else if (this.led) { this.led = false; this.long = 45; let best = this.to; for (const n of NAMES) if (this.much[n] > this.much[best]) best = n; if (best === 'storm') best = 'rain'; this.from = this.to = best; this.k = 1; this.coming = null; this.left = 40 + Math.random() * 60; } }
   // Something breaks over the wagon: the wind is up within a breath, holds as long as it is held, and takes its time to lie down.
   // how: how hard. least: seconds it lasts at least. white: with snow in it, not dirt
   blast(how, least, white = false) { const r = this.rage; if (r && r.how > how) return; this.rage = {how, left: least, white, held: r?.held && r.how === how}; }
@@ -120,8 +121,8 @@ export class Day {
     this.grip = this.led ? Math.min(1, this.grip + dt / this.long) : Math.max(0, this.grip - dt / this.long); this.pour(dt);
     // boards dry in their own time, and snow has one of its own
     const n = this.now, g = this.ground, to = [Math.max(this.mean('ground', 0), n.fall.rain > .1 ? 1 : 0), 0, this.mean('ground', 2)]; for (const i of [0, 2]) g[i] += (to[i] - g[i]) * Math.min(1, dt / (to[i] > g[i] ? [6, 0, 12] : [22, 0, 14])[i]); this.settle(dt);
-    { const x = Math.min(1, this.mean('kind', 1) * 1.02); this.frost += Math.max(-dt / 40, Math.min(dt / 60, x - this.frost)); } // ice takes its time: from the sill to the top in a minute
-    this.steam += Math.max(-dt / 50, Math.min(dt / 60, this.mean('steam') - this.steam)); this.mix();
+    { const x = Math.min(1, this.mean('kind', 1) * 1.02); this.frost += Math.max(-dt / Math.min(40, this.hurry || 40), Math.min(dt / 60, x - this.frost)); } // ice takes its time: from the sill to the top in a minute
+    this.steam += Math.max(-dt / Math.min(50, this.hurry || 50), Math.min(dt / 60, this.mean('steam') - this.steam)); this.mix();
   }
   // How much there is of every weather. All of them can be there at once, any of them may come and go whenever it likes, and
   // nothing ever jumps: what is wanted runs through two small vessels before it is seen.

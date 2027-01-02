@@ -9,19 +9,22 @@
 // that gets up a quarter of a minute before it, and a sky the colour of a bruise. If they take another road it was only
 // wind. If it comes, it comes at the very moment: into the picture, and into the room.
 //
-// The random sky of the evening somebody walked in upon is given up slowly, from the moment they open the book to set out.
+// The random sky somebody walked in upon is given up from the moment they come through the door, for a journey begins in
+// spring, under a fair sky. Slowly at first, faster once they have touched the machine, faster still while they pack, and
+// whatever is left of a winter by then is gone before the first day on the trail is over.
 //
 // The hours cannot follow the wagon's, so they follow its people. As long as they are rested it is day over
 // the saloon, the longer they go without a camp the later it gets, and whoever drives them on past that walks
 // in the dark until they are let sleep. Then the night passes, and it is morning: over them and in here.
 import {stay} from './songs.js';
 import {FAIR, HOT, RAIN, STORM, SNOW, COLD, TORNADO, BLIZZARD, wagon, foresee} from './oracle.js';
-const DRIVE = 10, INCIDENT = 15, ENDING = 20, TITLE = 27, MENUS = [0, 27, 29, 30, 31, 32], OUTFIT = [1, 2, 3], TROUBLE = 2, FILM = 8; // pages, words and a film of the game
+const CAMP = 4, DRIVE = 10, INCIDENT = 15, ENDING = 20, TITLE = 27, MENUS = [0, 27, 29, 30, 31, 32], OUTFIT = [1, 2, 3], TROUBLE = 2, FILM = 8; // pages, words and a film of the game
 const PACE = 1 / 4.6, TICKS = 144, LAG = 1.25; // days in a second, how many ticks the game gives a day, and the seconds that the blending itself takes
 const WARM = .44; // the hour at which the sun lies warmest on the boards
 const LARAMIE = 5, NEAR = 15, SOON = 2.5; // the last place a tornado comes to; seconds ahead when the wind gets up, and when it has
 // what the journal writes, and what one feels of it: how hard, how many seconds at least. The rivers, and a grave to dig
 const STRIKES = {16: [.42, 6], 18: [.5, 9], 17: [.30, 5]};
+const DOOR = 50, TOUCHED = 15, PACKING = 9, WAITING = 5, ROLLING = 1.6; // seconds until the sky in here is theirs: from the door on, and from each of the next steps
 const FRESH = 42; // days a company in good health can go at a steady pace before it is wholly spent
 const LATE = [[0, .13], [.32, .33], [.62, .48], [.82, .59], [1, .82]]; // how spent they are, and the hour that it is then
 const hour = tired => { let i = 1; while (i < LATE.length - 1 && LATE[i][0] < tired) i++; const [a, p] = LATE[i - 1], [b, q] = LATE[i]; return p + (q - p) * Math.max(0, Math.min(1, (tired - a) / (b - a))); };
@@ -29,7 +32,20 @@ const smooth = x => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x
 
 export class Trail {
   // wide: over how many days a sky comes and goes. 1 is as hard as the game itself has it
-  constructor(day, wide = 1.6) { this.day = day; this.wide = Math.max(1, wide); this.last = null; this.on = false; this.idle = 0; this.tired = 0; this.dawn = 0; this.rate = 0; this.flow = 0; this.past = []; this.ahead = []; this.key = ''; this.eye = 0; this.show = null; this.home = false; }
+  constructor(day, wide = 1.6) { this.day = day; this.wide = Math.max(1, wide); this.last = null; this.on = false; this.idle = 0; this.tired = 0; this.dawn = 0; this.rate = 0; this.flow = 0; this.past = []; this.ahead = []; this.key = ''; this.eye = 0; this.show = null; this.home = false; this.spring = this.been = this.touched = false; }
+  // Somebody is in the room and not on the trail yet. touched: they have had a hand on the machine
+  enter(touched) {
+    const day = this.day; if (day.hold || this.on || this.home || this.show) return; if (!this.been) { this.been = this.spring = true; day.year = .02; } if (!this.spring) return;
+    const here = ['clear', 'after'].map(n => !day.ready || day.ready(n)).every(Boolean); if (!here && !day.led) return; // not before there is a spring to look at
+    day.lead(this.lying([1, 0, 0, 0, 0, 0])); this.touched ||= touched; day.long = day.hurry = this.touched ? TOUCHED : DOOR;
+  }
+  // and now they are in the street again
+  out() { this.leave(); if (this.spring) this.day.lead(null); this.been = this.spring = this.touched = false; this.day.hurry = 0; }
+  // How much of the old sky may still be there, by the page that is open. Once it is gone the days blend as they always do
+  press(page) {
+    const day = this.day; if (!day.hurry) return; const a = day.asked; if (day.grip >= 1 && (day.pack < .01 && day.frost < .03 || a.snow + a.bright > .3)) { day.hurry = 0; return; }
+    day.long = day.hurry = Math.min(day.hurry, OUTFIT.includes(page) ? PACKING : page === CAMP ? WAITING : ROLLING);
+  }
   // l and j: the journal a moment ago and now. A day gained without a mile and with their strength back is a day of rest.
   tire(l, j) {
     const day = this.day, n = j.elapsed - l.elapsed; if (n > 0) { const slept = j.miles === l.miles && (j.health > l.health + .004 || j.health > .995);
@@ -42,8 +58,8 @@ export class Trail {
     const day = this.day; if (day.hold) return; if (!this.home) { const now = day.hour - Math.floor(day.hour); this.home = this.on = true; day.haste = false; day.rush = true; day.goal = Math.floor(day.hour) + (now > WARM + .05 ? 1 : 0) + WARM; this.last = null; this.idle = 0; }
     if (day.rage) { day.rage.held = false; day.rage.left = Math.min(day.rage.left, .1); } day.doom = 0; day.lead({clear: 1}, 5);
   }
-  leave() { const day = this.day; this.home = false; if (day.rage) day.rage.held = false; day.doom = 0; if (!this.on) return; this.on = false; day.lead(null); day.goal = null; day.haste = false; this.past = []; this.ahead = []; this.key = ''; }
-  begin() { stay(); this.on = true; this.tired = 0; this.idle = 0; this.past = []; const day = this.day, now = day.hour - Math.floor(day.hour), late = now > .60; this.dawn = Math.floor(day.hour) + (late ? 1 : 0); day.haste = late; day.goal = this.dawn + hour(0); } // they set out in daylight
+  leave() { const day = this.day; this.home = false; if (day.rage) day.rage.held = false; day.doom = 0; if (!this.on) return; this.on = false; day.hurry = 0; day.lead(null); day.goal = null; day.haste = false; this.past = []; this.ahead = []; this.key = ''; }
+  begin() { stay(); this.on = true; this.spring = false; this.day.hurry = PACKING; this.tired = 0; this.idle = 0; this.past = []; const day = this.day, now = day.hour - Math.floor(day.hour), late = now > .60; this.dawn = Math.floor(day.hour) + (late ? 1 : 0); day.haste = late; day.goal = this.dawn + hour(0); } // they set out in daylight
 
   // j: what the journal says now, or nothing while the game is paused or cannot be read
   step(dt, j) {
@@ -58,14 +74,17 @@ export class Trail {
     const h = f ? f.hour / TICKS : .5, gone = l && was ? j.elapsed - l.elapsed + h - was.hour / TICKS : 0; this.rate += ((gone > 0 && gone < .5 ? gone / dt : 0) - this.rate) * (1 - Math.exp(-dt / .5)); this.flow += ((this.rate > .1 ? 1 : 0) - this.flow) * (1 - Math.exp(-dt / .8));
     // what is to come is reckoned again whenever something has changed that it depends on
     if (f) { const asks = page === DRIVE && f.word === TROUBLE || page === INCIDENT ? f.note : -1, key = [f.seed, j.elapsed, j.miles, page, asks, f.stretch > 0].join(); if (key !== this.key) { this.key = key; const w = wagon(f); if (OUTFIT.includes(page)) { w.stock = [6, 500, 100, 10, 2, 1, 1, 1]; w.left = 0; w.target = 0; } this.ahead = foresee(w, 18, asks); } } else this.ahead = [];
-    this.struck(l, j, page); day.lead(this.skies(j.sky, h)); this.brew(h, j);
+    this.struck(l, j, page); day.lead(this.skies(j.sky, h)); this.press(page); this.brew(h, j);
   }
   // Today's sky and those beside it, each by how near it is
   skies(sky, h) {
     const day = this.day, at = (h + LAG * Math.max(this.rate, 0)) * this.flow, wide = 1 + (this.wide - 1) * this.flow, near = x => { x = Math.abs(x) / wide; return x < 1 ? Math.cos(x * Math.PI / 2) ** 4 : 0; }, s = [0, 0, 0, 0, 0, 0]; s[sky] += near(at); this.past.forEach((k, i) => { s[k] += near(at + i + 1); });
     this.ahead.forEach((o, i) => { const m = near(i + 1 - at); if (m) { o.sky.forEach((p, k) => { s[k] += p * m; }); s[sky] += Math.max(0, 1 - o.sure) * m; } }); if (!this.ahead.length) s[sky] += near(1 - at) + near(2 - at) + near(3 - at); const sum = s.reduce((a, b) => a + b, 0) || 1;
-    // on wet boards a fair day is a fresh one, and on snow a thaw. A cold one glitters where snow lies
-    const wet = smooth((day.ground[0] - .25) / .5), white = smooth((day.ground[1] - .12) / .4), fair = s[FAIR] / sum, cold = s[COLD] / sum; return {clear: fair * (1 - wet) * (1 - white), after: fair * wet * (1 - white), thaw: fair * white, dust: s[HOT] / sum, rain: s[RAIN] / sum, storm: s[STORM] / sum, snow: s[SNOW] / sum, cloud: cold * (1 - white), bright: cold * white};
+    return this.lying(s.map(x => x / sum));
+  }
+  // On wet boards a fair day is a fresh one, and on snow a thaw. A cold one glitters where snow lies. s: how much of each of the game's six skies
+  lying(s) {
+    const day = this.day, wet = smooth((day.ground[0] - .25) / .5), white = smooth((day.ground[1] - .12) / .4), fair = s[FAIR], cold = s[COLD]; return {clear: fair * (1 - wet) * (1 - white), after: fair * wet * (1 - white), thaw: fair * white, dust: s[HOT], rain: s[RAIN], storm: s[STORM], snow: s[SNOW], cloud: cold * (1 - white), bright: cold * white};
   }
   // How much of what may come is already in the air. The nearer and the likelier, the more
   brew(h, j) {

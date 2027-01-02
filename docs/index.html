@@ -23,7 +23,7 @@
     // The real saloon needs WebGL 2. Without it, or with ?flat, the painted one opens as before.
     if (window.WebGL2RenderingContext && 'noModule' in document.createElement('script') && !/[?&]flat\b/.test(location.search)) document.documentElement.classList.add('deep');
     // The saloon's version. It stands behind the name of every one of its scripts, or a browser that still has old ones would mix them with new ones, and nothing would start.
-    window.page = '1.2.5';
+    window.page = '1.2.6';
     // ?why writes on the page what it did and why, for a phone has no console. It lies over the loading screen and outlives a reload.
     if (/[?&]why\b/.test(location.search)) {
       const pre = document.createElement('pre'); let all = ''; try { all = sessionStorage.getItem('saloon-why') || ''; } catch {}
@@ -101,7 +101,7 @@
       </picture>
       <div class="screen">
         <script src="arcade/saloon.js?v=1.2.2" onerror="credit.textContent='The page did not arrive whole. Reload it to try again.'"></script>
-        <iframe id="player" title="Cascade Path FX, running in the Ardens emulator" src="arcade/player.html?v=1.2.2" allow="autoplay" tabindex="-1"></iframe>
+        <iframe id="player" title="Cascade Path FX, running in the Ardens emulator" src="arcade/player.html?v=1.2.3" allow="autoplay" tabindex="-1"></iframe>
       </div>
       <div class="deck">
         <div id="stick" role="img" aria-label="Stick. Drag it to choose, steer and aim, or use the arrow keys."></div>
@@ -147,6 +147,6 @@
     <button id="back" autofocus>Back</button>
   </dialog>
   <button id="home" type="button">Back to the game</button>
-  <script type="module" src="arcade/saloon/main.js?v=1.2.5" onerror="window.astray?.()"></script>
+  <script type="module" src="arcade/saloon/main.js?v=1.2.6" onerror="window.astray?.()"></script>
 </body>
 </html>
