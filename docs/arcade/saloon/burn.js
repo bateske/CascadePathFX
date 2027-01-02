@@ -22,20 +22,21 @@ vec2 slot(vec2 xz, float y) { return (vec2(mod(y, 8.), floor(y / 8.)) * vec2(64.
 vec4 air(sampler2D t, vec3 p) { float y = clamp(p.y * 96. - .5, 0., 95.), a = floor(y); return mix(textureLod(t, slot(p.xz, a), 0.), textureLod(t, slot(p.xz, min(a + 1., 95.)), 0.), y - a); }`;
 const LINE = `uniform highp sampler2D uLine; ${LINE_AT}`;
 const HERE = `${COMMON}${PLUME} vec3 here() { vec2 g = gl_FragCoord.xy, s = vec2(64., 16.), k = floor(g / s); return vec3(fract(g.x / 64.), (k.x + k.y * 8. + .5) / 96., fract(g.y / 16.)); }`;
-const STEP = `${HERE}${LINE} layout(location = 0) out vec4 o; layout(location = 1) out vec4 o1; uniform sampler2D t, q; uniform float dt, uTime, uNow; uniform mat4 uBack; uniform vec4 uBits[${BITS}];
+// the air, or the smoke in it. Both at once would be a shader with two outputs: see upper in props.js
+const gust = smoke => `${HERE}${LINE} layout(location = 0) out vec4 o; uniform sampler2D t, q; uniform float dt, uTime, uNow; uniform mat4 uBack; uniform vec4 uBits[${BITS}];
 void main() {
   vec3 p = here(); vec4 c = air(t, p); vec3 b = p - c.xyz * dt / SIZE; vec4 s = air(t, b), m = air(q, b); if (b.x < 0. || b.x > 1. || b.z > 1. || b.y > 1.) { s.w = 0.; m = vec4(0); }
   s.w = max(0., s.w - dt * (1.0 + 2.7 * s.w)); m.r = m.r * exp(-dt * .20) + dt * s.w * 1.25;
-  s.y += dt * (s.w * 7.2 + m.r * .55);
-  vec3 w = AT + p * SIZE, n = w * vec3(15., 11., 15.) + vec3(0., -uTime * 1.9, 0.); vec2 a = vec2(noise3(n + 11.), noise3(n.zyx + 47.)) - .5, d = vec2(noise3(n * 2.3 + 5.), noise3(n.zyx * 2.3 + 71.)) - .5; float hot = sat(s.w * 1.5 + m.r * .22);
-  s.xz += dt * (a * 15. + d * 13.) * hot * vec2(1., .55); s.y += dt * (noise3(n.yxz * 1.7) - .5) * 7. * hot; s.x += dt * sin(uTime * 1.3 + w.y * 2.) * .5 * hot;
+  vec3 w = AT + p * SIZE;${smoke ? '' : ` s.y += dt * (s.w * 7.2 + m.r * .55);
+  vec3 n = w * vec3(15., 11., 15.) + vec3(0., -uTime * 1.9, 0.); vec2 a = vec2(noise3(n + 11.), noise3(n.zyx + 47.)) - .5, d = vec2(noise3(n * 2.3 + 5.), noise3(n.zyx * 2.3 + 71.)) - .5; float hot = sat(s.w * 1.5 + m.r * .22);
+  s.xz += dt * (a * 15. + d * 13.) * hot * vec2(1., .55); s.y += dt * (noise3(n.yxz * 1.7) - .5) * 7. * hot; s.x += dt * sin(uTime * 1.3 + w.y * 2.) * .5 * hot;`}
   // the line, where the sheet still hangs, and the pieces on their way down
   vec3 l = (uBack * vec4(w, 1)).xyz; vec2 st = l.xy / vec2(${WIDE}, ${HIGH}) + .5; float f = 0.;
   if (uNow > 0. && l.z < .075 && all(greaterThan(st, vec2(-.03))) && all(lessThan(st, vec2(1.03)))) { vec3 k = lineAt(st); if (k.z < .5) { float x = uNow - k.x, near = smoothstep(.075, .03, l.z); f = smoothstep(-.10, .06, x) * smoothstep(.72, .22, x) * near * (.45 + 1.05 * vnoise(st * vec2(13., 17.) + uTime * vec2(1.1, 2.7))); m.r += dt * smoothstep(.3, .7, x) * smoothstep(3.0, 1.0, x) * near * 1.8; } }
   for (int i = 0; i < ${BITS}; i++) if (uBits[i].w > 0.) f = max(f, uBits[i].w * smoothstep(.085, .02, length((w - uBits[i].xyz) * vec3(.8, 1.7, 1.))) * (.5 + .9 * vnoise(w.xy * 34. + uTime * 3.1)));
-  s.w = max(s.w, f * 1.12); m.r += dt * f * 2.2; s.z += dt * f * 2.4;
-  s.xyz *= 1. - .55 * dt; if (p.z < 1. / 16.) s.z = max(s.z, 0.); if (p.y < 1. / 96.) s.y = max(s.y, 0.); s.xyz = clamp(s.xyz, -2.6, 2.6); m.r = min(m.r, 3.); o = s; o1 = m;
-}`;
+  ${smoke ? 'o = vec4(min(m.r + dt * f * 2.2, 3.), 0., 0., 1.);' : `s.w = max(s.w, f * 1.12); s.z += dt * f * 2.4;
+  s.xyz *= 1. - .55 * dt; if (p.z < 1. / 16.) s.z = max(s.z, 0.); if (p.y < 1. / 96.) s.y = max(s.y, 0.); s.xyz = clamp(s.xyz, -2.6, 2.6); o = s;`}
+}`, STEP = gust(false), SMOKE = gust(true);
 const H_ = `const vec3 h = 1. / CELLS, D = SIZE / CELLS;`;
 const HOLES = `${HERE}${H_} layout(location = 0) out vec4 o; uniform sampler2D t; float g(vec3 p, int k) { if (p.z < 0. && k == 2 || p.y < 0. && k == 1) return 0.; return air(t, p)[k]; }
 void main() { vec3 p = here(); o = vec4((g(p + vec3(h.x, 0, 0), 0) - g(p - vec3(h.x, 0, 0), 0)) * .5 / D.x + (g(p + vec3(0, h.y, 0), 1) - g(p - vec3(0, h.y, 0), 1)) * .5 / D.y + (g(p + vec3(0, 0, h.z), 2) - g(p - vec3(0, 0, h.z), 2)) * .5 / D.z); }`;
@@ -73,22 +74,22 @@ void main() {
 const SPARK_VERTEX = `precision highp float; in vec3 position; in vec4 iA; in vec4 iB; uniform mat4 uVP; uniform vec3 uEye; out vec2 at; out float hot; void main() { at = position.xy; hot = iB.w; vec3 f = normalize(uEye - iA.xyz), d = iB.xyz, side = normalize(cross(d + vec3(0., 1e-4, 0.), f)); vec3 p = iA.xyz + side * at.x * iA.w + (normalize(d + 1e-5) * iA.w + d * .011) * at.y; gl_Position = uVP * vec4(p, 1); }`;
 const SPARK_FRAGMENT = `precision highp float; layout(location = 0) out vec4 o0; in vec2 at; in float hot; uniform vec3 uFireC; uniform float uLift; void main() { float r = dot(at, at); if (r > 1.) discard; o0 = vec4(mix(vec3(1., .16, .015), vec3(1., .55, .16), hot) * uFireC * hot * 7. * (1. - r) * uLift, 0.); }`;
 const STEPS = [12, 14, 18, 26, 34, 44]; // through the smoke, for every step of quality
-export const sources = () => [STEP, HOLES, EVEN, FREE, [PLUME_VERTEX, PLUME_FRAGMENT], [FLAKE_VERTEX, FLAKE_FRAGMENT], [SPARK_VERTEX, SPARK_FRAGMENT]];
+export const sources = () => [STEP, SMOKE, HOLES, EVEN, FREE, [PLUME_VERTEX, PLUME_FRAGMENT], [FLAKE_VERTEX, FLAKE_FRAGMENT], [SPARK_VERTEX, SPARK_FRAGMENT]];
 
 class Gas {
   // keep: its pictures are there all the time. A phone has them only while something burns
   constructor(R, line, keep = true) {
     this.R = R; this.keep = keep; const tex = () => ({value: null}); this.t = 0; this.rounds = 10; this.air = {value: null}; this.murk = {value: null};
-    this.bits = Array.from({length: BITS}, () => new T.Vector4()); this.m = {step: shader(STEP, {t: tex(), q: tex(), dt: {value: 0}, uTime: {value: 0}, uNow: {value: 0}, uLine: {value: line}, uBack: {value: new T.Matrix4()}, uBits: {value: this.bits}}), holes: shader(HOLES, {t: tex()}), even: shader(EVEN, {t: tex(), d: tex()}), free: shader(FREE, {t: tex(), d: tex()})}; if (keep) this.open();
+    this.bits = Array.from({length: BITS}, () => new T.Vector4()); this.m = {step: shader(STEP, {t: tex(), q: tex(), dt: {value: 0}, uTime: {value: 0}, uNow: {value: 0}, uLine: {value: line}, uBack: {value: new T.Matrix4()}, uBits: {value: this.bits}}), holes: shader(HOLES, {t: tex()}), even: shader(EVEN, {t: tex(), d: tex()}), free: shader(FREE, {t: tex(), d: tex()})}; this.m.smoke = shader(SMOKE, this.m.step.uniforms); if (keep) this.open();
   }
-  open() { const t = o => target(512, 192, o); this.free = t(); this.raw = [t({count: 2}), t({count: 2})]; this.holes = t({type: T.FloatType, format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter}); this.push = [t({format: T.RedFormat}), t({format: T.RedFormat})]; this.air.value = this.free.texture; this.murk.value = this.raw[0].textures[1]; this.clear(); }
-  shut() { if (this.keep || !this.raw) return; for (const x of [this.free, ...this.raw, ...this.push, this.holes]) x.dispose(); this.raw = null; this.air.value = this.murk.value = null; }
-  clear() { if (!this.raw) return; const R = this.R; for (const x of [this.free, ...this.raw, ...this.push, this.holes]) { R.setRenderTarget(x); R.setClearColor(0, 0); R.clear(); } R.setRenderTarget(null); this.rest = 0; }
+  open() { const t = o => target(512, 192, o); this.free = t(); this.raw = [t(), t()]; this.smoke = [t({format: T.RedFormat}), t({format: T.RedFormat})]; this.holes = t({type: T.FloatType, format: T.RedFormat, minFilter: T.NearestFilter, magFilter: T.NearestFilter}); this.push = [t({format: T.RedFormat}), t({format: T.RedFormat})]; this.air.value = this.free.texture; this.murk.value = this.smoke[0].texture; this.clear(); }
+  shut() { if (this.keep || !this.raw) return; for (const x of [this.free, ...this.raw, ...this.smoke, ...this.push, this.holes]) x.dispose(); this.raw = null; this.air.value = this.murk.value = null; }
+  clear() { if (!this.raw) return; const R = this.R; for (const x of [this.free, ...this.raw, ...this.smoke, ...this.push, this.holes]) { R.setRenderTarget(x); R.setClearColor(0, 0); R.clear(); } R.setRenderTarget(null); this.rest = 0; }
   once(dt, now) { for (const _ of this.parts(dt, now)); }
   *parts(dt, now) {
-    if (!this.raw) this.open(); const {R, m, raw, push} = this, u = m.step.uniforms; this.t += dt; u.t.value = this.free.texture; u.q.value = raw[0].textures[1]; u.dt.value = dt; u.uTime.value = this.t; u.uNow.value = now; pass(R, m.step, raw[1]); yield; raw.reverse(); const v = raw[0].textures[0];
+    if (!this.raw) this.open(); const {R, m, raw, smoke, push} = this, u = m.step.uniforms; this.t += dt; u.t.value = this.free.texture; u.q.value = smoke[0].texture; u.dt.value = dt; u.uTime.value = this.t; u.uNow.value = now; pass(R, m.step, raw[1]); pass(R, m.smoke, smoke[1]); yield; raw.reverse(); smoke.reverse(); const v = raw[0].texture;
     m.holes.uniforms.t.value = v; pass(R, m.holes, this.holes); yield; m.even.uniforms.d.value = this.holes.texture; for (let i = 0; i < this.rounds; i++) { m.even.uniforms.t.value = push[0].texture; pass(R, m.even, push[1]); push.reverse(); } yield;
-    m.free.uniforms.t.value = v; m.free.uniforms.d.value = push[0].texture; pass(R, m.free, this.free); this.murk.value = raw[0].textures[1];
+    m.free.uniforms.t.value = v; m.free.uniforms.d.value = push[0].texture; pass(R, m.free, this.free); this.murk.value = smoke[0].texture;
   }
   step(dt, now) { this.rest = Math.min(this.rest + dt, .05); const n = this.rest > .024 ? 2 : 1, h = this.rest / n; if (this.rest < this.every) return; for (let i = 0; i < n; i++) this.once(h, now); this.rest = 0; }
 }

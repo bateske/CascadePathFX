@@ -3,7 +3,7 @@
 import {FULL} from './glsl.js';
 
 // ---- the card: a square full of the kind of work the saloon consists of. Thousandths of a second for one of them, or 0
-const TRIAL = `precision highp float; uniform sampler2D t; uniform float k; out vec4 o; void main() { vec2 u = gl_FragCoord.xy / 1024.; vec4 s = vec4(0); for (int i = 0; i < 24; i++) { vec4 x = texture(t, u + s.xy * .03 + float(i) * .037 + k); s = s * .9 + x * x * (1.5 - x); s.xy += sin(s.zw * 3. + u); s = normalize(s + .01); } o = s; }`;
+export const TRIAL = `precision highp float; uniform sampler2D t; uniform float k; out vec4 o; void main() { vec2 u = gl_FragCoord.xy / 1024.; vec4 s = vec4(0); for (int i = 0; i < 24; i++) { vec4 x = texture(t, u + s.xy * .03 + float(i) * .037 + k); s = s * .9 + x * x * (1.5 - x); s.xy += sin(s.zw * 3. + u); s = normalize(s + .01); } o = s; }`;
 export function trial(R, T) {
   const gl = R.getContext(), N = 1024, px = new Float32Array(4); let out, src, mat;
   try {

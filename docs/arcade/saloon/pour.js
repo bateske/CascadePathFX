@@ -4,7 +4,7 @@
 // shows the lamps, and a little foam on it that is gone within half a minute.
 import * as T from './vendor/three.js';
 import {SEAL} from './glsl.js';
-import {ROOMLIGHT, light, AIRY, put, many} from './props.js';
+import {ROOMLIGHT, light, AIRY, put, upper, many} from './props.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), R = (a = 1, b = 0) => b + Math.random() * (a - b), sat = x => Math.max(0, Math.min(1, x)), ease = x => { x = sat(x); return x * x * (3 - 2 * x); };
 const G = 9.81, FAST = 1.5, THICK = .0098, DROPS = 56, LIGHT = ROOMLIGHT.replace(SEAL, '').replace(/void finish.*\n/, '');
@@ -13,22 +13,22 @@ const G = 9.81, FAST = 1.5, THICK = .0098, DROPS = 56, LIGHT = ROOMLIGHT.replace
 const FALL_V = `precision highp float; in vec3 position; uniform mat4 uVP; uniform vec3 uEye, uTo; uniform vec4 uFall; out vec3 vP, vX; out vec2 q; out float age, wide; out vec4 vC;
 void main() { float s = position.y * .5 + .5, y = mix(uFall.y, uFall.x, s), v = sqrt(${(FAST * FAST).toFixed(3)} + ${(2 * G).toFixed(2)} * max(uFall.x - y, 0.)); age = uFall.z - (v - ${FAST.toFixed(2)}) / ${G.toFixed(2)}; wide = ${THICK.toFixed(4)} * sqrt(${FAST.toFixed(2)} / v);
   vec3 c = vec3(uTo.x, y, uTo.z), f = normalize(vec3(uEye.x - c.x, 0., uEye.z - c.z)); vX = vec3(f.z, 0., -f.x); float d = uFall.x - y; c += vX * (.0016 * sin(age * 7.) + .0011 * sin(age * 19. + 1.)) * min(d, 1.5); q = vec2(position.x * 1.7, y); vP = c + vX * position.x * 1.7 * wide; vC = uVP * vec4(vP, 1.); gl_Position = uVP * vec4(vP + f * .11, 1.); gl_Position.xy = vC.xy / vC.w * gl_Position.w; }`;
-const FALL = `${LIGHT} layout(location = 0) out vec4 o0; layout(location = 1) out vec4 still; in vec3 vP, vX; in vec2 q; in float age, wide; in vec4 vC; uniform vec4 uFall; uniform sampler2D uBack; uniform vec2 uIn;
+const FALL = `${LIGHT} layout(location = 0) out vec4 o0; in vec3 vP, vX; in vec2 q; in float age, wide; in vec4 vC; uniform vec4 uFall; uniform sampler2D uBack; uniform vec2 uIn;
 void main() {
   if (age < -.02 || age > uFall.w + .02) discard; float ends = smoothstep(0., .030, age) * smoothstep(0., .050, uFall.w - age), late = smoothstep(.55, 0., uFall.w - age), n = noise3(vec3(age * 23., 3., 1.)), m = noise3(vec3(age * 61., 9., 1.)), fast = sat((.0098 - wide) / .0050);
   float r = (.80 + .34 * n + .26 * (m - .5) * fast) * mix(.35, 1., ends) * mix(1., .35 + 1.1 * smoothstep(.35, .75, m), max(late, .30 * fast)), px = length(fwidth(vP)) / wide, x = q.x / max(r, .02), a = smoothstep(1. + px / r, 1. - px / r, abs(x)) * smoothstep(-.02, .01, age) * smoothstep(-.02, .01, uFall.w - age); a *= min(1., 1.4 / (px + .3)); if (a < .004) discard;
   float up = sqrt(max(0., 1. - min(x * x, 1.))); vec3 V = normalize(uEye - vP), F = normalize(vec3(V.x, 0., V.z)), N = normalize(vX * clamp(x, -1., 1.) + F * (up + .05) + vec3(0., (noise3(vec3(age * 80., x * 2., 4.)) - .5) * .5, 0.)), E = lightAt(vP, N, .7); vec2 u = vC.xy / vC.w * .5 + .5; u.x = u.x - x * .012;
   float deep = 2. * wide * r * up; vec3 pass_ = exp(-deep * vec3(12., 44., 130.)), behind = textureLod(uBack, clamp(u, .002, .998), 0.).rgb / max(uLift, .01), c = behind * pass_ * .85 + E * vec3(.62, .27, .05) * (1. - pass_.b) * .55; // a lens, a finger thick, of beer
   float air = sat(smoothstep(.45, .85, noise3(vec3(age * 38., x * 1.6 + 5., 2.))) * (.25 + .75 * fast) + .22 * fast); c = mix(c, E * vec3(.96, .80, .52) * .80, air * .72); c += gleamAt(vP, N, V, vec3(.03), .12);
-  o0 = vec4(c * uLift * a, a); still = vec4(0); }`;
+  o0 = vec4(c * uLift * a, a); }`;
 
 // drops: where, how large; which way, and how much of them is foam
 const DROP_V = `precision highp float; in vec3 position; in vec4 iA, iB; uniform mat4 uVP; uniform vec3 uEye; out vec3 vP, vX, vY, vZ; out vec2 q; flat out float foam_; void main() { vZ = normalize(uEye - iA.xyz); vec3 d = iB.xyz - vZ * dot(iB.xyz, vZ); float l = length(d); vY = l > .05 ? d / l : vec3(0, 1, 0); vX = normalize(cross(vY, vZ)); q = position.xy; vP = iA.xyz + (vX * q.x + vY * q.y * (1. + min(l * .35, 1.2))) * iA.w; foam_ = iB.w; vec4 w = uVP * vec4(vP, 1.); w.z -= .0006 * w.w; gl_Position = w; }`;
-const DROP = `${LIGHT} layout(location = 0) out vec4 o0; layout(location = 1) out vec4 still; in vec3 vP, vX, vY, vZ; in vec2 q; flat in float foam_; void main() { float l = length(q), px = fwidth(l), a = smoothstep(1., 1. - max(px * 1.5, .1), l); if (a < .01) discard; vec3 N = normalize(vX * q.x + vY * q.y + vZ * sqrt(max(0., 1. - l * l))), E = lightAt(vP, N, .7), c = E * mix(vec3(.60, .24, .04) * (.35 + .65 * (1. - l)), vec3(.94, .84, .66), foam_) + gleamAt(vP, N, vZ, vec3(.03), .10); a *= min(1., .9 / (px * .8 + .2)); o0 = vec4(c * uLift * a, a); still = vec4(0); }`;
+const DROP = `${LIGHT} layout(location = 0) out vec4 o0; in vec3 vP, vX, vY, vZ; in vec2 q; flat in float foam_; void main() { float l = length(q), px = fwidth(l), a = smoothstep(1., 1. - max(px * 1.5, .1), l); if (a < .01) discard; vec3 N = normalize(vX * q.x + vY * q.y + vZ * sqrt(max(0., 1. - l * l))), E = lightAt(vP, N, .7), c = E * mix(vec3(.60, .24, .04) * (.35 + .65 * (1. - l)), vec3(.94, .84, .66), foam_) + gleamAt(vP, N, vZ, vec3(.03), .10); a *= min(1., .9 / (px * .8 + .2)); o0 = vec4(c * uLift * a, a); }`;
 
 // The wet place. position: along the wood. uWet: how much lies there, how much foam, a number of its own, time. uPlace: the middle of it, how far the wood reaches (x, x, z, z)
 const POOL_V = `precision highp float; in vec3 position, aWorld; uniform mat4 uVP; out vec3 vP; void main() { vP = aWorld; vec4 w = uVP * vec4(aWorld, 1.); w.z -= .00006 * w.w; gl_Position = w; }`;
-const POOL = `${LIGHT} layout(location = 0) out vec4 o0; layout(location = 1) out vec4 still; in vec3 vP; uniform mat4 uVP; uniform vec4 uWet, uPlace, uPool, uStand; uniform vec2 uMid; uniform sampler2D uFroth, uBack;
+const POOL = `${LIGHT} layout(location = 0) out vec4 o0; in vec3 vP; uniform mat4 uVP; uniform vec4 uWet, uPlace, uPool, uStand; uniform vec2 uMid; uniform sampler2D uFroth, uBack;
 float field(vec2 p) { // how far inside the wet one is, in metres: a middle that has crept out along the grain, and what was flung further. The more has been spilled the more of it has met
   vec2 d = p - uMid, g = d * vec2(1.25, .88); float n = fbm(p * vec2(17., 11.) + uWet.z), m = vnoise(p * vec2(64., 38.) + uWet.z * 3.), f = uPool.x * (.62 + .76 * n) + .010 * (m - .5) - length(g);
   for (int i = 0; i < 16; i++) { vec3 k = h31(float(i) * 7.13 + uWet.z * 11.); float on = uWet.x * 17. - float(i); if (on <= 0.) break; float a = k.x * 6.2832, s = mix(.055, .175, k.y) * mix(.75, 1.25, uWet.x), r = mix(.004, .017, k.z * k.z) * min(1., on * .5 + .4); f = max(f, r * (.75 + .5 * m) - length((d - s * vec2(cos(a) * .72, sin(a))) * vec2(1.15, .85))); } return f; }
@@ -45,16 +45,16 @@ void main() {
   vec3 r = reflect(-V, N); r.y = max(r.y, .02); r = normalize(r); float t = r.x < -.01 ? (-2.62 - vP.x) / r.x : 1e3; if (r.z < -.01) t = min(t, (-5.6 - vP.z) / r.z); vec4 q = uVP * vec4(vP + r * min(t, 9.), 1.); vec2 u = q.xy / q.w * .5 + .5, far = smoothstep(vec2(0.), vec2(.05), u) * smoothstep(vec2(1.), vec2(.95), u); vec3 m = mix(E * .10, textureLod(uBack, clamp(u, .002, .998), 0.).rgb / max(uLift, .01), far.x * far.y);
   if (uStand.w > 0.) { vec2 d = vP.xz - uStand.xz, g = r.xz; float A = dot(g, g), B = dot(d, g), C = dot(d, d) - .00205, D = B * B - A * C; if (D > 0. && C > 0.) { float h = (-B - sqrt(D)) / A, y = vP.y + r.y * h - uStand.y; if (h > 0. && y < .15) { float x = sqrt(D / (A * .00205)); vec3 b = y < uStand.w ? E * vec3(.62, .20, .025) * (.35 + .9 * x * x) : y < uStand.w + .022 ? E * vec3(.95, .82, .58) : m * .8 + E * .04; m = mix(m, b, smoothstep(0., .25, x) * smoothstep(.15, .145, y)); } } }
   c += m * F * wet; a = 1. - (1. - a) * (1. - F * wet); c = c * (1. - foam_) + E * vec3(1.06, .99, .86) * bright; a = a * (1. - foam_) + foam_;
-  o0 = vec4(c * uLift, a); still = vec4(0); }`;
+  o0 = vec4(c * uLift, a); }`;
 export const sources = () => [[FALL_V, FALL], [DROP_V, DROP], [POOL_V, POOL]];
 
 export class Pour {
   // mug: whose picture it is drawn into
   constructor(S, mug, sound) {
     this.S = S; this.mug = mug; this.sound = sound; const v = x => ({value: x}), L = light(S), V4 = T.Vector4, solid = (vertexShader, fragmentShader, uniforms) => new T.RawShaderMaterial({glslVersion: T.GLSL3, vertexShader, fragmentShader, uniforms, ...AIRY});
-    this.u = {...L, uFall: v(new V4()), uTo: v(V()), uBack: mug.u.uBack, uIn: mug.u.uIn}; this.jet = put(S, mug.over, new T.PlaneGeometry(2, 2, 1, 48), solid(FALL_V, FALL, this.u), 5); this.jet.visible = false;
-    const plane = new T.PlaneGeometry(2, 2); plane.deleteAttribute('uv'); plane.deleteAttribute('normal'); [this.g, this.a] = many(plane, DROPS, [['iA', 4], ['iB', 4]]); this.drops = put(S, mug.over, this.g, solid(DROP_V, DROP, {...L}), 6); this.drops.visible = false; this.all = [];
-    const p = new T.PlaneGeometry(2, 2, 40, 1), n = p.attributes.position.count; p.setAttribute('aWorld', new T.BufferAttribute(new Float32Array(n * 3), 3)); this.w = {...L, uWet: v(new V4()), uPlace: v(new V4()), uPool: v(new V4()), uMid: v(new T.Vector2()), uFroth: v(mug.froth.texture), uStand: v(new V4()), uBack: mug.u.uBack}; this.pool = put(S, mug.scene, p, solid(POOL_V, POOL, this.w), 0); this.pool.visible = false;
+    this.u = {...L, uFall: v(new V4()), uTo: v(V()), uBack: mug.u.uBack, uIn: mug.u.uIn}; this.jet = upper(put(S, mug.over, new T.PlaneGeometry(2, 2, 1, 48), solid(FALL_V, FALL, this.u), 5)); this.jet.visible = false;
+    const plane = new T.PlaneGeometry(2, 2); plane.deleteAttribute('uv'); plane.deleteAttribute('normal'); [this.g, this.a] = many(plane, DROPS, [['iA', 4], ['iB', 4]]); this.drops = upper(put(S, mug.over, this.g, solid(DROP_V, DROP, {...L}), 6)); this.drops.visible = false; this.all = [];
+    const p = new T.PlaneGeometry(2, 2, 40, 1), n = p.attributes.position.count; p.setAttribute('aWorld', new T.BufferAttribute(new Float32Array(n * 3), 3)); this.w = {...L, uWet: v(new V4()), uPlace: v(new V4()), uPool: v(new V4()), uMid: v(new T.Vector2()), uFroth: v(mug.froth.texture), uStand: v(new V4()), uBack: mug.u.uBack}; this.pool = upper(put(S, mug.scene, p, solid(POOL_V, POOL, this.w), 0)); this.pool.visible = false;
     this.t = -1; this.wet = this.lie = this.shown = 0; this.long = 0; this.high = null;
   }
   get on() { return this.t >= 0; }

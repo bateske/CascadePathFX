@@ -95,7 +95,7 @@ node tools/saloon/lite.mjs
 
 | File | What it does |
 |---|---|
-| `../road.js` | The loading screen: the company walks through a frame of 168 game pixels, loses a wheel in the middle and puts it back. The whole story takes fifteen seconds at an easy pace, and the pace follows the load, so that both end together if they can. When everything is there first, the page goes on at once. The page is drawn beneath the black before it lifts, until forty frames in a row have come in time. It runs in a worker, so that it walks evenly while everything is made ready behind it |
+| `../road.js` | The loading screen: the company walks through a frame of 168 game pixels, loses a wheel in the middle and puts it back. They walk at an even pace, never faster than thirty pixels a second, and every picture stands for the same number of refreshes of the screen. They try to leave the frame as the load ends; when everything is there much sooner, the page fades while they are still at it. While the card is kept busy they rest where the wheel lies in the dust (`road.still()` and `road.go()`), because a graphics driver that builds its programs anew holds up every window for seconds. The next visit goes by how long the last one took. The page is drawn beneath the black before it lifts, until forty frames in a row have come in time. It runs in a worker, so that a busy page does not hold it up |
 | `larder.js` | Every file of the saloon comes from here. The first are sent for by `index.html` itself, the rest as soon as the scene's list is read, and each is asked for up to three times. Nothing is left for later: the notebook's pages and the postcards come behind the loading screen as well |
 | `../speaker.js` | The emulator's sound in a queue of a twentieth of a second, played beside the page, so that a slow frame cannot tear it |
 | `phones.js` | How much of the saloon a phone gets: five sizes, which one this visit opens with, and what follows when the browser has thrown the page out. Phones open with `least`. They get `small` on the next visit if `least` has run for 45 seconds and a measured frame leaves time enough for the larger one (`roomy` in `main.js`), and `tiny` after a crash. Before every heavy step of loading the page writes down what comes next, so the next visit knows where the last one ended |
@@ -178,12 +178,13 @@ node tools/saloon/card.mjs card.png
 node tools/saloon/card.mjs social.png "weather=after&time=sunset&hold&quality=5" 1280x640
 ```
 
-[weigh.mjs](tools/saloon/weigh.mjs) counts every texture, buffer and unpacked picture while the page loads as an iPhone would load it, and [falls.mjs](tools/saloon/falls.mjs) takes the graphics card away from it and looks at what the next visit gets. [phones.mjs](tools/tests/phones.mjs) tries the rules for that without a browser. [still.mjs](tools/saloon/still.mjs) watches every frame after the curtain, over a slow line and on a phone: nothing in the room may get sharper while somebody looks. What Chrome allocates here is not quite what Safari takes on a phone, so keep well below:
+[weigh.mjs](tools/saloon/weigh.mjs) counts every texture, buffer and unpacked picture while the page loads as an iPhone would load it, and [falls.mjs](tools/saloon/falls.mjs) takes the graphics card away from it and looks at what the next visit gets. [phones.mjs](tools/tests/phones.mjs) tries the rules for that without a browser. [walk.mjs](tools/saloon/walk.mjs) measures how evenly the company on the loading screen walks, and says when something else keeps the computer busy. [still.mjs](tools/saloon/still.mjs) watches every frame after the curtain, over a slow line and on a phone: nothing in the room may get sharper while somebody looks. What Chrome allocates here is not quite what Safari takes on a phone, so keep well below:
 
 ```sh
 node tools/saloon/weigh.mjs "weather=rain&lean=small" "weather=snow&lean=small" --limit 78 --open
 node tools/saloon/falls.mjs
 node tools/saloon/still.mjs
+node tools/saloon/walk.mjs --phone
 node tools/tests/phones.mjs
 ```
 

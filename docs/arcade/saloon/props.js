@@ -24,6 +24,9 @@ export const TURN = `vec3 turn(vec4 q, vec3 p) { return p + 2. * cross(q.xyz, cr
 export const light = S => ({...S.U, uLift: S.side.in.uLift, uEnv: S.side.in.uEnv, uLamp: S.side.in.uLamp, uProbe: S.side.in.uProbe});
 export const solid = (vertexShader, fragmentShader, uniforms, o = {}) => new T.RawShaderMaterial({glslVersion: T.GLSL3, vertexShader, fragmentShader, uniforms, blending: T.NoBlending, ...o});
 export const AIRY = {depthWrite: false, transparent: true, side: T.DoubleSide, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor};
+// What is painted over a target with two pictures and leaves the second as it is. A shader with two outputs would be made by the driver once more when
+// it is first drawn, for it only ever expects one: half a second in which nothing else moves, and the company on the loading screen stands still
+export const upper = m => { m.onBeforeRender = R => { const gl = R.getContext(); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.NONE]); }; m.onAfterRender = R => { const gl = R.getContext(); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]); }; return m; };
 export const put = (S, to, g, m, order = 0) => { const q = new T.Mesh(g, m); q.frustumCulled = false; q.matrixAutoUpdate = false; q.renderOrder = order; to.add(q); return q; };
 // many of one shape: base, how many, [name, numbers each]
 export function many(base, n, names) { const g = new T.InstancedBufferGeometry(), out = {}; g.index = base.index; for (const k in base.attributes) g.setAttribute(k, base.attributes[k]); for (const [k, size] of names) { const a = new T.InstancedBufferAttribute(new Float32Array(n * size), size); a.usage = T.DynamicDrawUsage; g.setAttribute(k, a); out[k] = a; } g.instanceCount = 0; return [g, out]; }

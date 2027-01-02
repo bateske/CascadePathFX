@@ -1,8 +1,15 @@
 // The way to the saloon: a black page, a frame, the company in the game's own pixels walking through it, and how much
-// has arrived. Halfway through a wheel comes off, and somebody has to fetch it. They set their pace by the load, but
-// the moment everything is there the page goes on, wherever they are.
+// has arrived. Halfway through a wheel comes off, and somebody has to fetch it, unless the load is nearly done: then they
+// walk straight on. They try to leave the frame as it ends. If everything is there much sooner, the page fades while they walk.
 // It is drawn by a worker of its own, so they keep walking while the page is up to its neck in the saloon.
+// An even step counts for more than the right moment: every picture stands for the same number of refreshes of the screen,
+// they never go faster than QUICK, change their pace only where they stand, and after a halt go on from where they were.
+// One thing holds them up wherever they are drawn: when the saloon is drawn for the first time, the graphics driver builds
+// its programs anew, and until it is done, for seconds sometimes, no window shows anything new. So the page asks them to
+// rest before it begins with that. They do it where the wheel lies in the dust and nobody moves, or when they are out of the frame.
 //   road.part('room', .4)    how much of one of the three loads is there; everything has to reach 1
+//   road.still()             a promise: they rest, and the card may be kept busy. It does not wait for them longer than PATIENCE
+//   road.go()                they may go on
 //   road.gone                a promise: everything is there and the frame has faded
 //   road.up                  a promise: the black is going, and what is pressed now counts
 //   road.near()              the page is drawn beneath the black, which nobody can see
@@ -22,23 +29,53 @@
   // Runs in the worker, or here where there are none. Nothing from outside may be used in it.
   function drive(self, FRAMES, LETTERS, tell) {
     // They cross a frame as wide as they need when the wheel runs away, and begin with one foot in it.
-    const W = 192, H = 43, WIDE = 168, TALL = 46, WALK = 64, WHEEL = 95, FROM = WIDE - 50, STOP = 1, TO = -144;
-    const PACE = 41.07 * 1.6, V = 27, FPS = 15.625 * 1.2; // pixels of road in a turn of the loop, pixels a second, pictures of the wheel a second
-    const IN = (FROM - STOP) / V, FIX = WHEEL / FPS, ALL = IN + FIX + (STOP - TO) / V; // the whole story takes fifteen seconds, and the repair is a part of it
-    let canvas, c, sheet, w = 0, h = 0, goal = 0, all = false, t = 0, at = 0, pace = 1, told = 0, last = 0, seen = '', over = false, dim = 0, up = 0;
+    const W = 192, H = 43, WIDE = 168, TALL = 46, WALK = 64, WHEEL = 95, FAR = WIDE - 50, STOP = 1, TO = -144;
+    const PACE = 41.07 * 1.6; // pixels of road in a turn of the loop
+    const QUICK = {walk: 1000 / 30, fix: 1000 / 20}, SLOW = {walk: 1000 / 20, fix: 1000 / 15}; // how long a step of one pixel stands, and a picture of the wheel
+    const REST = 41; // the picture of the wheel in which it lies there and everybody waits
+    const WAIT = 1; // seconds somebody may be kept to see them out of the frame, and no more
+    let canvas, c, sheet, w = 0, h = 0, goal = 0, all = false, was = null, over = false, seen = '', last = 0, t = 0, up = 0, dim = 0, told = 0;
+    let x = STOP + 66, part = 'in', wheel = 0, pace = QUICK, after = QUICK, held = 0, beat = 0, ending = '', gaps = [];
+    let calm = 0, begun = false, asked = false, resting = false, rested = false, lingered = 0;
     const next = self.requestAnimationFrame ? f => self.requestAnimationFrame(f) : f => setTimeout(() => f(performance.now()), 16);
+    const stands = () => Math.max(1, Math.round(pace[part === 'fix' ? 'fix' : 'walk'] / (beat || 16.7))); // refreshes for each picture: always a whole number
+    // Seconds until everything is there. The last visit says how long it took, and how far it was at every moment; this one says how fast it goes
+    const USUAL = [0, .03, .06, .09, .12, .15, .19, .23, .27, .31, .35, .40, .45, .50, .55, .60, .67, .74, .82, .91, 1];
+    function left() {
+      const C = was && was.c || USUAL, i = Math.min(19, Math.floor(goal * 20)), f = C[i] + (C[i + 1] - C[i]) * (goal * 20 - i), rate = f > .02 ? t / f : 0; if (!rate) return was ? Math.max(0, was.t - t) : 9;
+      return Math.max(0, (was ? (was.t + rate) / 2 : rate) - t);
+    }
+    // seconds until they will be asked to rest. If that is soon, they may as well wait for it where they are
+    function soon() { if (was && was.s) return t < was.s + 3 ? Math.max(.5, was.s - t) : 1; const i = Math.min(19, Math.floor(goal * 20)), f = USUAL[i] + (USUAL[i + 1] - USUAL[i]) * (goal * 20 - i); return f > .02 ? Math.max(0, t / f * USUAL[14] - t) : 9; }
+    function rest() { if (asked && !resting) { resting = true; tell('rest'); } }
+    // what they could do from here on, and how long it takes: that which ends nearest to the load. They would rather go quickly, and rather lose the wheel
+    function decide(ways) { const s = left(); let best, least = 1e9; for (const [how, a, b, dear] of ways) { const d = Math.abs((how ? WHEEL * a.fix : 0) / 1000 + (STOP - TO) * b.walk / 1000 - s) + dear; if (d < least) { least = d; best = [how, a, b]; } } return best; }
+    function step() {
+      if (part === 'away') { if (asked) rest(); else if (!all) { x = WIDE + 4; part = 'in'; pace = QUICK; rested = false; } return; } // still not there: they come by once more
+      if (part === 'fix' && wheel === REST && (asked || !rested && !all && lingered < 6 && soon() < 5)) return rest();
+      if (part === 'fix') { if (++wheel >= WHEEL) { [, , pace] = decide([[0, QUICK, QUICK, 0], [0, QUICK, SLOW, .4]]); part = 'out'; } return; }
+      x--; if (part === 'in' && x === STOP) { const [how, a, b] = all ? [0, QUICK, QUICK] : !rested ? [1, QUICK, QUICK] : decide([[0, QUICK, QUICK, .3], [0, QUICK, SLOW, .9], [1, QUICK, QUICK, 0], [1, SLOW, QUICK, .4], [1, SLOW, SLOW, .8]]); wheel = 0; part = how ? 'fix' : 'out'; pace = how ? a : b; }
+      if (x <= TO) part = 'away';
+    }
     function word(text, x0, y0) {
       for (const ch of text) { const g = LETTERS[ch]; if (g) for (let y = 0; y < 5; y++) for (let i = 0; i < 3; i++) if (g[y] & 4 >> i) c.fillRect(x0 + i, y0 + y, 1, 1); x0 += 4; }
     }
     function draw(now) {
-      if (over) return; next(draw); const dt = Math.min(.1, (now - last) / 1000 || 0); last = now; if (!sheet || !w) return;
-      // The load says how long it will take. They walk so that the story ends with it, as far as people and oxen can:
-      // a stroll at the slowest, a brisk walk at the quickest. Nobody ever waits for them.
-      t += dt; up = Math.min(1, up + dt / .4); const left = goal > .04 && t > .5 ? Math.max(.2, (1 - goal) * t / goal) : ALL; pace += (Math.max(.6, Math.min(1.45, (ALL - at) / left)) - pace) * Math.min(1, dt * 2); at += dt * pace; if (at > ALL) at = -(WIDE - FROM + 4) / V; // still not there: they come by once more
-      told = all ? Math.min(1, told + dt * 6) : Math.max(told, Math.min(goal + .03 * (1 - goal), told + dt * Math.max(.02, (goal - told) * 3)));
-      if (all && (dim += dt / .35) >= 1) return leave();
-      const x = at < IN ? FROM - at * V : at < IN + FIX ? STOP : STOP - (at - IN - FIX) * V, turn = ((STOP - x) / PACE % 1 + 1) % 1, frame = at >= IN && at < IN + FIX ? WALK + Math.min(WHEEL - 1, Math.floor((at - IN) * FPS)) : Math.floor(turn * WALK) % WALK;
-      const X = Math.round(x), percent = Math.floor(told * 100 + 1e-6), light = Math.round(255 * Math.min(up, 1 - dim)), key = [X, frame, percent, light, w, h].join(); if (key === seen) return; seen = key;
+      if (over) return; next(draw); const gap = now - last; last = now; if (!sheet || !w) return; const dt = Math.min(.05, gap / 1000 || 0); t += gap / 1000 < 30 ? gap / 1000 : 0;
+      // a page that has only just opened stutters: it stays black until the screen runs evenly, but for no more than a second
+      if (!begun) { calm = gap < 40 ? calm + 1 : 0; if (calm < 8 && t < 1) return; begun = true; if (was && was.s) x = Math.round(Math.max(STOP + 15, Math.min(FAR, STOP + (was.s - t - REST * QUICK.fix / 1000) * 1000 / QUICK.walk))); }
+      up = Math.min(1, up + dt / .4); if (part === 'fix' && wheel === REST && !asked) lingered += dt;
+      // how often this screen shows a new picture: the middle one of the last gaps
+      if (gap > 2 && gap < 60) { gaps.push(gap); if (gaps.length > 21) gaps.shift(); beat = gaps.slice().sort((a, b) => a - b)[gaps.length >> 1]; }
+      const need = stands(); held += Math.min(need, Math.max(1, Math.round(gap / (beat || 16.7)) || 1)); if (held >= need) { held -= need; step(); }
+      // the number runs after the load at its ease, and comes to a hundred with the last of them
+      if (!all) told += Math.max(0, Math.min((goal + .03 * (1 - goal) - told) * (1 - Math.exp(-dt * 2)), dt * .3));
+      else {
+        const rest = part === 'away' ? 0 : part === 'out' ? (x - TO) * stands() * (beat || 16.7) / 1000 : 99; ending ||= rest <= WAIT ? 'out' : 'fade';
+        if (ending === 'out' && part !== 'away') told += (1 - told) * Math.min(1, dt / Math.max(dt, rest)); else { told = Math.min(1, told + dt * Math.max(.5, (1 - told) * 7)); if (told >= 1 || dim) dim += dt / (ending === 'out' ? .4 : .7); if (dim >= 1) return leave(); }
+      }
+      const turn = ((STOP - x) / PACE % 1 + 1) % 1, frame = part === 'fix' ? WALK + wheel : Math.floor(turn * WALK) % WALK;
+      const X = x, percent = Math.min(all ? 100 : 99, Math.floor(told * 100 + 1e-6)), light = Math.round(255 * Math.max(0, Math.min(up, 1 - dim))), key = [X, frame, percent, light, w, h].join(); if (key === seen) return; seen = key;
       const x0 = Math.round((w - WIDE - 2) / 2), y0 = Math.round((h - TALL - 2 - 13) / 2), text = 'LOADING ' + percent + '%';
       c.globalAlpha = 1; c.fillStyle = '#000'; c.fillRect(0, 0, w, h); c.fillStyle = '#fff'; c.fillRect(x0, y0, WIDE + 2, TALL + 2); c.fillStyle = '#000'; c.fillRect(x0 + 1, y0 + 1, WIDE, TALL);
       const a = Math.max(0, X), b = Math.min(WIDE, X + W); if (b > a) c.drawImage(sheet, a - X, frame * H, b - a, H - 2, x0 + 1 + a, y0 + 1 + TALL - (H - 2), b - a, H - 2); // whoever is not in the frame yet is not there
@@ -48,19 +85,24 @@
     self.onmessage = async ({data}) => {
       if (data.canvas) { canvas = data.canvas; c = canvas.getContext('2d', {alpha: false}); next(draw); const raw = atob(FRAMES), b = new Uint8Array(raw.length); for (let i = 0; i < b.length; i++) b[i] = raw.charCodeAt(i); sheet = await createImageBitmap(new Blob([b], {type: 'image/png'})); }
       if (data.size) { [w, h] = data.size; canvas.width = w; canvas.height = h; c.imageSmoothingEnabled = false; seen = ''; }
-      if ('goal' in data) goal = data.goal; if (data.all) all = true;
+      if (data.was) was = data.was; if ('goal' in data) goal = data.goal; if (data.all) all = true; if ('rest' in data) { if (!data.rest && asked) rested = true; asked = data.rest; resting = false; }
     };
   }
 
   const canvas = document.createElement('canvas'); canvas.id = 'road'; canvas.setAttribute('role', 'progressbar'); canvas.setAttribute('aria-label', 'Loading'); document.body.append(canvas); root.classList.add('road');
-  let post, worker, arrived, opened; const up = new Promise(resolve => { opened = resolve; }), gone = new Promise(resolve => { arrived = resolve; }), here = {}, tell = () => arrived();
+  let post, worker, arrived, opened; const up = new Promise(resolve => { opened = resolve; }), gone = new Promise(resolve => { arrived = resolve; }), here = {}; let rests = null, asked = 0; const PATIENCE = 3000, tell = what => what === 'rest' ? rests?.() : arrived();
   function inside() { const box = {}; drive(box.self = {requestAnimationFrame: f => requestAnimationFrame(f)}, FRAMES, LETTERS, tell); return m => box.self.onmessage({data: m}); }
-  const code = `(${drive})(self, ${JSON.stringify(FRAMES)}, ${JSON.stringify(LETTERS)}, () => self.postMessage(0))`;
+  const code = `(${drive})(self, ${JSON.stringify(FRAMES)}, ${JSON.stringify(LETTERS)}, what => self.postMessage(what || 0))`;
   try {
     const own = canvas.transferControlToOffscreen; if (!own || !window.Worker) throw 0;
-    const url = URL.createObjectURL(new Blob([code], {type: 'text/javascript'})); worker = new Worker(url); worker.onmessage = tell; worker.onerror = () => end();
+    const url = URL.createObjectURL(new Blob([code], {type: 'text/javascript'})); worker = new Worker(url); worker.onmessage = e => tell(e.data); worker.onerror = () => end();
     const off = canvas.transferControlToOffscreen(); post = (m, t) => worker.postMessage(m, t); post({canvas: off}, [off]);
   } catch { post = inside(); post({canvas}); }
+
+  // How long the load took, and how much was there when: the next visit goes by it
+  const LAST = 'saloon-road', t0 = performance.now(), log = []; let first = true, away_ = document.hidden; document.addEventListener('visibilitychange', () => { away_ = true; });
+  try { const k = JSON.parse(localStorage.getItem(LAST)); if (k?.t > 0 && k.c?.length === 21 && k.c.every((x, i) => x >= (k.c[i - 1] || 0) && x <= 1)) { first = false; post({was: k}); } } catch {}
+  function keep() { const t = (performance.now() - t0) / 1000; if (!away_) try { localStorage.setItem(LAST, JSON.stringify({t: +t.toFixed(2), s: +(asked * (first ? .4 : 1)).toFixed(2), /* next time most of it is in the house already */ c: Array.from({length: 21}, (_, i) => i ? +Math.min(1, (log.find(l => l[1] >= i / 20 - 1e-6)?.[0] ?? t) / t).toFixed(3) : 0)})); } catch {} }
 
   // Whole pixels of the screen for every pixel of the game, as many as leave some black around the frame.
   function fit() {
@@ -72,10 +114,12 @@
   // Nothing behind the black can be pressed. But whoever presses something will hear the street when it opens.
   const press = e => { if (e.type !== 'keydown') e.stopPropagation(); window.cabinet?.wake?.(); }; for (const t of ['pointerdown', 'click']) canvas.addEventListener(t, press); addEventListener('keydown', press);
   let watch; const wait = () => { clearTimeout(watch); watch = setTimeout(() => document.hidden ? wait() : end(), 60000); }; wait();
-  function part(name, share) { if (!(name in LOADS) || share <= (here[name] || 0)) return; here[name] = Math.min(1, share); wait(); let goal = 0; for (const k in LOADS) goal += LOADS[k] * (here[k] || 0); canvas.setAttribute('aria-valuenow', Math.round(goal * 100)); post({goal, all: Object.keys(LOADS).every(k => here[k] === 1)}); }
+  function part(name, share) { if (!(name in LOADS) || share <= (here[name] || 0)) return; here[name] = Math.min(1, share); wait(); let goal = 0; for (const k in LOADS) goal += LOADS[k] * (here[k] || 0); canvas.setAttribute('aria-valuenow', Math.round(goal * 100)); const all = Object.keys(LOADS).every(k => here[k] === 1); log.push([(performance.now() - t0) / 1000, goal]); if (all) keep(); post({goal, all}); }
+  function still() { if (!window.road.on) return Promise.resolve(); asked ||= (performance.now() - t0) / 1000; return new Promise(r => { const late = setTimeout(r, PATIENCE); rests = () => { clearTimeout(late); setTimeout(r, 60); }; post({rest: true}); }); } // the picture in which they rest has to be on the screen first
+  function go() { post({rest: false}); }
   function away() { clearTimeout(watch); removeEventListener('resize', fit); removeEventListener('keydown', press); worker?.terminate(); worker = null; post = () => {}; root.classList.remove('road'); window.road.on = false; }
   function near() { if (!window.road.on) return; root.classList.remove('road'); canvas.classList.add('near'); }
   function lift() { if (!window.road.on) return; away(); opened(); canvas.classList.add('lifts'); setTimeout(() => canvas.remove(), 2600); }
   function end() { if (window.road.on) { away(); canvas.remove(); } arrived(); opened(); }
-  window.road = {on: true, part, gone, up, near, lift, end};
+  window.road = {on: true, part, still, go, gone, up, near, lift, end};
 })();

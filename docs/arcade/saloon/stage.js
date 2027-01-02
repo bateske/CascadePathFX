@@ -26,6 +26,7 @@ export const shader = (fragmentShader, uniforms, o = {}) => new T.RawShaderMater
 export function pass(renderer, material, target, layer = 0, mip = 0) { const v = target?.viewport, w = target?.width, h = target?.height; if (mip) v.set(0, 0, w >> mip, h >> mip); /* three would paint the small ones at full size, and keep a corner */ cover.material = material; renderer.setRenderTarget(target, layer, mip); renderer.render(alone, still); if (mip) v.set(0, 0, w, h); }
 // Hand many programs to the driver in one go: it compiles them side by side, and whoever asks for the
 // same text later gets the finished one. List: fragment text, or [vertex, fragment, defines].
+// The saloon also waits for it before it draws with any of them, or the card would stand still until the driver is done, and with it everything else on the screen
 export function prime(renderer, list) {
   const s = new T.Scene(); for (const q of list) { const [vertexShader, fragmentShader, defines = {}] = Array.isArray(q) ? q : [FULL, q]; s.add(new T.Mesh(tri, new T.RawShaderMaterial({glslVersion: T.GLSL3, vertexShader, fragmentShader, defines, uniforms: {}}))); }
   return renderer.compileAsync(s, still);
@@ -135,12 +136,14 @@ export class Stage {
     this.shell(casts.in, soft); this.shell(scene, {uLight: U.uVP}, true);
     this.pieces(book, shapes, geometry, box, put, U, side, day);
     this.probes = {}; this.setTier(this.tier); this.first?.(); step();
-    await Promise.all([primed, R.compileAsync(scene, still), R.compileAsync(this.late, still), R.compileAsync(this.front, still)]); step();
+    await Promise.all([primed, R.compileAsync(scene, still), R.compileAsync(this.late, still), R.compileAsync(this.front, still), R.compileAsync(casts.in, still), R.compileAsync(casts.out, still), prime(R, SOURCES)]); step();
+    await this.hush?.(); // the first time the room itself is drawn. What is moving on the screen should rest by then
     this.reach('mirrors'); this.shadows(true); if (this.frugal) { for (const s of ['in', 'out', 'in']) { let n = 0; for (const _ of this.capturing(s, true)) if (++n % 3 === 0) await this.breathe(); await this.breathe(); } this.tidy(); } else { this.capture('in'); this.capture('out'); this.capture('in'); } step(); // twice, so that the room sees itself
     return this;
   }
   // A phone does one heavy thing after the other. This waits until the card has done what it was given: only then is what was let go really gone,
   // and a card that is handed a thousand pictures at once is taken away from the page
+  async gap() { this.renderer.getContext().flush(); await new Promise(r => setTimeout(r, 8)); } // elsewhere a moment between two large pictures is enough, so that the screen gets its turn
   async breathe() {
     if (!this.frugal) return; const gl = this.renderer.getContext(), done = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); if (!done) return; const t0 = performance.now();
     do await new Promise(r => setTimeout(r, 2)); while (!gl.isContextLost() && gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED && performance.now() - t0 < 1500); gl.deleteSync(done);
@@ -150,7 +153,7 @@ export class Stage {
 
   // The same for a phone, one after the other. Its files are 256 wide
   async split(layers, dir, size, step) {
-    ahead(...layers.flatMap(n => [`${dir}${n}.webp`, `${dir}${n}-d.webp`])); const R = this.renderer, stack = n => new T.WebGLArrayRenderTarget(n, n, layers.length, {type: T.UnsignedByteType, format: T.RGBAFormat, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: Math.min(this.aniso, 4), generateMipmaps: false, depthBuffer: false}), a = stack(size / 2), b = stack(size), m = shader(SPLIT, {c: {value: null}, d: {value: null}, many: {value: 1}, tint: {value: 0}}), u = m.uniforms;
+    ahead(...layers.flatMap(n => [`${dir}${n}.webp`, `${dir}${n}-d.webp`])); const R = this.renderer, stack = n => new T.WebGLArrayRenderTarget(n, n, layers.length, {type: T.UnsignedByteType, format: T.RGBAFormat, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: Math.min(this.aniso, 4), generateMipmaps: false, depthBuffer: false}), a = stack(size / 2), b = stack(size), m = shader(SPLIT, {c: {value: null}, d: {value: null}, many: {value: 1}, tint: {value: 0}}), u = m.uniforms; await prime(R, [SPLIT]);
     for (const [i, n] of layers.entries()) { const c = u.c.value = await picture(`${dir}${n}.webp`), d = u.d.value = await picture(`${dir}${n}-d.webp`); if (i === layers.length - 1) a.texture.generateMipmaps = b.texture.generateMipmaps = true; for (const [to, tint] of [[a, 1], [b, 0]]) { u.tint.value = tint; u.many.value = 256 / to.width; pass(R, m, to, i); } for (const t of [c, d]) { t.dispose(); t.image.close?.(); } if (i % 3 === 2) await this.breathe(); }
     R.setRenderTarget(null); m.dispose(); step(); return [a, b];
   }
@@ -160,11 +163,11 @@ export class Stage {
     ahead(...layers.flatMap(n => [`${dir}${n}.webp`, `${dir}${n}-d.webp`])); let free = gently ? 2 : 8; const queue = [], enter = () => free > 0 ? void free-- : new Promise(r => queue.push(r)), leave = () => { const next = queue.shift(); if (next) next(); else free++; };
     const R = this.renderer, stack = () => { const t = new T.WebGLArrayRenderTarget(size, size, layers.length, {type: T.UnsignedByteType, format: T.RGBAFormat, minFilter: T.LinearMipmapLinearFilter, magFilter: T.LinearFilter, wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping, anisotropy: Math.min(this.aniso, this.tier > 3 ? 16 : this.tier > 1 ? 8 : 4), generateMipmaps: false, depthBuffer: false}); return t; }, a = stack(), b = stack();
     const one = shader(SHARPEN, {t: {value: null}});
-    const two = shader(PACK, {t: {value: null}});
+    const two = shader(PACK, {t: {value: null}}), made = prime(R, [SHARPEN, PACK, NOTHING]);
     let left = layers.length * 2, turn = Promise.resolve(); // gently: one in a frame, or the picture halts
-    const put = async (name, i, to, how) => { await enter(); try { const t = await picture(dir + name + '.webp'); if (gently) await (turn = turn.then(() => new Promise(requestAnimationFrame))); how.uniforms.t.value = t; if (!--left) a.texture.generateMipmaps = b.texture.generateMipmaps = true; pass(R, how, to, i); t.dispose(); t.image.close?.(); } finally { leave(); } };
+    const put = async (name, i, to, how) => { await enter(); try { const t = await picture(dir + name + '.webp'); await made; await (turn = turn.then(() => gently ? new Promise(requestAnimationFrame) : this.gap())); how.uniforms.t.value = t; if (!--left) a.texture.generateMipmaps = b.texture.generateMipmaps = true; pass(R, how, to, i); t.dispose(); t.image.close?.(); } finally { leave(); } };
     await Promise.all(layers.flatMap((n, i) => [put(n, i, a, one), put(n + '-d', i, b, two)]));
-    pass(R, shader(NOTHING, {}), a, 0); if (gently) { R.setRenderTarget(null); await new Promise(requestAnimationFrame); } pass(R, shader(NOTHING, {}), b, 0);
+    pass(R, shader(NOTHING, {}), a, 0); R.setRenderTarget(null); await (gently ? new Promise(requestAnimationFrame) : this.gap()); pass(R, shader(NOTHING, {}), b, 0);
     R.setRenderTarget(null); step(); return [a, b];
   }
   // When the machine turns out to be a better one, the fine scans replace the coarse ones, and the land in 4K comes: but only behind the loading
@@ -176,8 +179,8 @@ export class Stage {
   // Every kind of light keeps a layer of its own, so that the sun can go in and the candle out.
   // A phone unpacks one map after the other: all fourteen together would take a quarter of a gigabyte for a moment
   async bake(maps) {
-    const at = async n => maps[n] || picture(`light/${n}.webp`), gone = async t => { if (this.frugal) { t.dispose(); t.image.close?.(); await this.breathe(); } }, R = this.renderer, size = this.frugal ? Math.min(this.light.map, this.frugal.light) : this.light.map >> (this.tier < 2 ? 1 : 0), u = {a: {value: null}, k: {value: 1}};
-    const one = shader(MIXED, u), way = shader(WAYS, u); this.maps = {};
+    const at = async n => maps[n] || picture(`light/${n}.webp`), gone = async t => { if (this.frugal) { t.dispose(); t.image.close?.(); await this.breathe(); } else await this.gap(); }, R = this.renderer, size = this.frugal ? Math.min(this.light.map, this.frugal.light) : this.light.map >> (this.tier < 2 ? 1 : 0), u = {a: {value: null}, k: {value: 1}};
+    const one = shader(MIXED, u), way = shader(WAYS, u); this.maps = {}; await prime(R, [MIXED, WAYS]);
     for (const s of ['in', 'out']) {
       const kinds = s === 'in' ? ['sky', 'sun', 'lamp', 'screen', 'candle'] : ['sky', 'sun', 'lamp'], o = {minFilter: T.LinearFilter, magFilter: T.LinearFilter, depthBuffer: false, generateMipmaps: false}, L = new T.WebGLArrayRenderTarget(size, size, kinds.length, {type: T.UnsignedInt101111Type, format: T.RGBFormat, ...o}), W = new T.WebGLArrayRenderTarget(size / 2, size / 2, 3, {type: T.UnsignedByteType, format: T.RGBAFormat, ...o});
       for (const [i, k] of kinds.entries()) { const a = u.a.value = await at(`${s}-${k}`); u.k.value = this.light.peaks[`${s}-${k}`]; pass(R, one, L, i); await gone(a); if (i < 3) { const b = u.a.value = await at(`${s}-${k}-w`); pass(R, way, W, i); await gone(b); } } this.maps[s] = {uLight: {value: L.texture}, uWay: {value: W.texture}};
