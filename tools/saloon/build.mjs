@@ -23,14 +23,14 @@ await outside(b); await inside(b);
 // ---- one chunk for everything that moves, shows and is lit alike
 const chunks = new Map();
 for (const p of b.parts) {
-  const key = [p.node === 'shade' ? 'shade' : p.atlas, p.node, p.when || (p.dry ? 'dry' : ''), p.kind].join(' ');
+  const key = [p.atlas, p.node, p.when || (p.dry ? 'dry' : ''), p.kind].join(' ');
   if (!chunks.has(key)) chunks.set(key, {key, node: p.node, atlas: p.atlas || 'out', when: p.when || (p.dry ? 'dry' : ''), kind: p.kind, parts: []});
   chunks.get(key).parts.push(p);
 }
 
 // ---- the light map: every board is one strip, packed tightest first
 function pack(atlas) {
-  const all = b.parts.filter(p => p.kind === 'L' && p.atlas === atlas && p.node !== 'shade');
+  const all = b.parts.filter(p => p.kind === 'L' && p.atlas === atlas);
   const fit = D => {
     const R = all.map(p => ({p, w: Math.ceil(p.size[0] * D * p.lm) + 1 + GAP * 2, h: Math.ceil(p.size[1] * D * p.lm) + 1 + GAP * 2}));
     for (const r of R) if (r.w > MAP) { r.w = MAP; }

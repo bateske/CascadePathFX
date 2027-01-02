@@ -98,6 +98,8 @@ export class Cards {
   }
   keep() { try { localStorage.setItem(KEEP, JSON.stringify(this.book)); } catch {} }
   show(r) { while (this.all.length >= MOST) this.drop(this.all[0]); const a = this.make(r); this.up = a; a.mode = 'in'; a.t = 0; a.fresh = true; a.heard = 0; this.pen(a); this.say('gust'); }
+  // one that nobody sees, for the page to draw while it loads: Windows finishes a shader when it is first drawn with, and that stopped the first card in the air
+  proof() { const a = this.make(sift({seed: 1, place: 17})); a.mesh.matrix.copy(this.nest); this.pen(a); this.scribble(400); return () => { this.quill = null; this.all.splice(this.all.indexOf(a), 1); a.mesh.removeFromParent(); this.proved = a.mesh.material; /* as long as somebody has it, its shader is not thrown away */ }; }
   drop(a) { this.all.splice(this.all.indexOf(a), 1); a.mesh.removeFromParent(); a.mesh.material.dispose(); }
   // The writing is done while nobody looks at that side yet, a word or two in every picture
   pen(a) { this.front(a.r.place); if (this.quill?.a === a) return; if (this.quill) { this.quill.a.own.uShow.value.y = 0; this.quill.a.own.uBack.value = this.none; } const c = this.sheet ||= document.createElement('canvas'); if (!this.back) { this.back = new T.CanvasTexture(c); this.back.flipY = false; this.back.anisotropy = 8; } this.quill = {a, go: null, done: false}; }

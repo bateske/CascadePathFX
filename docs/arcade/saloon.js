@@ -64,6 +64,7 @@
     through(make) { try { player()?.through?.(make); } catch {} },
     // The weather on the trail, for the one outside the doors.
     sky() { try { return player()?.journal?.() ?? null; } catch { return null; } },
+    lend(to) { try { player()?.lend?.(to); } catch {} },
     // What the machine is playing, and how far it has come with it. The one who asks knows the length of every song.
     music(sizes) { try { return player()?.music?.(sizes) ?? null; } catch { return null; } },
     // The built saloon has a piano, and says here which keys it would like: (event, down) => taken
@@ -211,7 +212,6 @@
         down = true;
         resetInputs();
         setExpanded(false);
-        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
       },
       night() {
         playing = false;
@@ -252,21 +252,25 @@
     function setExpanded(value) {
       if (value === body.classList.contains('expanded')) return;
       body.classList.toggle('expanded', value);
-      label(full, value, value ? 'Leave full screen' : 'Full screen', 'F');
+      label(full, value, value ? 'Step back' : 'Fill the view', 'F');
       noise('knock');
     }
 
-    full.addEventListener('click', async () => {
-      const expand = !body.classList.contains('expanded');
-      setExpanded(expand);
-      try {
-        if (expand) await document.documentElement.requestFullscreen?.();
-        else if (document.fullscreenElement) await document.exitFullscreen();
-      } catch {
-        // Browsers without native fullscreen still get the larger display.
-      }
+    // The game fills the view, inside the window as it is: F, the frame in the corner, or two
+    // quick clicks on the picture. There a click anywhere leads back.
+    function closer(on = !body.classList.contains('expanded')) {
+      if (playing && !down) setExpanded(on);
+    }
+    full.addEventListener('click', () => closer());
+    window.cabinet.closer = closer; // The room knows what has been clicked on (saloon/main.js). The painted one only has this:
+    window.addEventListener('dblclick', event => {
+      const r = document.querySelector('.screen').getBoundingClientRect(); // The deck lies over it, so it is the place that counts.
+      const on = event.clientX > r.left && event.clientX < r.right && event.clientY > r.top && event.clientY < r.bottom;
+      if (!deep() && on && !event.target.closest('a, button, dialog, #stick')) closer(true);
     });
-    document.addEventListener('fullscreenchange', () => setExpanded(!!document.fullscreenElement));
+    window.addEventListener('click', event => {
+      if (!deep() && event.detail === 1 && body.classList.contains('expanded') && !event.target.closest('a, button, dialog, #stick')) closer(false);
+    });
 
     start.addEventListener('click', () => {
       if (failed) return location.reload();
@@ -401,7 +405,7 @@
         if (name === 'KeyM') sound.click();
         if (name === 'KeyF') full.click();
         if (name === 'KeyH' || (playing && name === 'KeyP')) showGuide();
-        if (name === 'Escape' && !document.fullscreenElement) setExpanded(false);
+        if (name === 'Escape') setExpanded(false);
         if (!playing && (code === 'KeyZ' ||
             ((name.endsWith('Enter') || name === 'Space') && !e.target.closest('button, a')))) {
           e.preventDefault();

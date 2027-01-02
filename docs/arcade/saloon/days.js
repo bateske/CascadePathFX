@@ -77,12 +77,22 @@ export function today(ask) {
   const name = bag.shift(); try { localStorage.setItem('saloon-weather', JSON.stringify({bag, last: name})); } catch {} return name;
 }
 
+// How fast lying snow goes, a second, under every sky. A hard frost with sun takes next to nothing
+const MELT = {clear: 1 / 70, cloud: 1 / 110, dust: 1 / 50, rain: 1 / 45, storm: 1 / 34, after: 1 / 60, fog: 1 / 120, thaw: 1 / 80, bright: 1 / 1400}, LAID = {snow: .50, bright: .95, thaw: .45}, MOST = 1.3; // as it lies when the page opens; and more than this the wind carries off again
+
 export class Day {
   constructor(name, {hold = false, time} = {}) {
     this.fury = this.loom = this.doom = 0; this.rage = null; this.stays = time in TIME || hold; this.hour = TIME[time] ?? (hold ? TIME.evening : .13 + Math.random() * .34); this.pace = 1 / LONG; this.goal = null; this.haste = this.rush = false; this.camp = 0; // the hour runs on from one day into the next: 1.2 is the second morning
     this.first = WEATHER[name]; this.from = this.to = name; this.k = 1; this.hold = hold; this.t = 0; this.left = 45 + Math.random() * 30; this.over = 55; this.year = (HOME[name] ?? {cloud: 1.6, after: 2.4, bright: 3.3, thaw: 0}[name] ?? 1) / 4;
     this.asked = null; this.led = false; this.grip = 0; this.long = 55; this.much = Object.fromEntries(NAMES.map(n => [n, +(n === name)])); this.half = {...this.much};
-    this.tick = 0; this.seed = Math.random() * 900; this.ground = this.first.ground.slice(); this.now = {fall: {rain: 0, snow: 0, dust: 0, drip: 0}}; this.changed = 0; this.frost = name === 'snow' ? .34 : name === 'bright' ? .80 : 0; this.steam = this.first.steam; this.mix();
+    this.tick = 0; this.seed = Math.random() * 900; this.lay(name); this.now = {fall: {rain: 0, snow: 0, dust: 0, drip: 0}}; this.changed = 0; this.frost = name === 'snow' ? .34 : name === 'bright' ? .80 : 0; this.steam = this.first.steam; this.mix();
+  }
+  // What lies outside when nobody has seen it fall. pack: how deep the snow is; 1 is a good day of it
+  lay(name) { this.pack = LAID[name] || 0; this.ground = WEATHER[name].ground.slice(); this.ground[1] = smooth(this.pack / .2); }
+  // It grows by what falls, a few minutes for a deep one and one for a blizzard, and goes by what the sky does to it
+  settle(dt) {
+    const m = this.much, cold = Math.min(1, m.snow + m.bright), warm = NAMES.reduce((s, n) => s + m[n] * (MELT[n] || 0), 0); let p = this.pack; p += dt * this.now.fall.snow / 95 * smooth((MOST - p) / .3); if (cold > .6 && p < .42) p += dt * cold / 60; /* on the trail one drives into a land where it lies already */
+    this.pack = Math.max(0, p - dt * warm); this.ground[1] = smooth(this.pack / .2);
   }
   get season() { return Math.floor(this.year * 4) % 4; } // spring, summer, autumn, winter
   // slow noise, 0 to 1
@@ -108,8 +118,8 @@ export class Day {
     this.camp += ((this.haste && this.now.night > .3 ? 1 : 0) - this.camp) * Math.min(1, dt / 3);
     if (!this.hold && !this.led) { this.year = (this.year + dt / SEASON / 4) % 1; if (this.k < 1) this.k = Math.min(1, this.k + dt / this.over); else if ((this.left -= dt) < 15 && !this.coming) { this.coming = this.choose(); this.ready?.(this.coming); } else if (this.left <= 0 && (!this.ready || this.ready(this.coming))) this.go(this.coming, 40 + Math.random() * 20); }
     this.grip = this.led ? Math.min(1, this.grip + dt / this.long) : Math.max(0, this.grip - dt / this.long); this.pour(dt);
-    // boards dry and snow settles in their own time
-    const n = this.now, g = this.ground, to = [Math.max(this.mean('ground', 0), n.fall.rain > .1 ? 1 : 0), this.mean('ground', 1), this.mean('ground', 2)]; for (let i = 0; i < 3; i++) g[i] += (to[i] - g[i]) * Math.min(1, dt / (to[i] > g[i] ? [6, 15, 12] : [22, 20, 14])[i]);
+    // boards dry in their own time, and snow has one of its own
+    const n = this.now, g = this.ground, to = [Math.max(this.mean('ground', 0), n.fall.rain > .1 ? 1 : 0), 0, this.mean('ground', 2)]; for (const i of [0, 2]) g[i] += (to[i] - g[i]) * Math.min(1, dt / (to[i] > g[i] ? [6, 0, 12] : [22, 0, 14])[i]); this.settle(dt);
     { const x = Math.min(1, this.mean('kind', 1) * 1.02); this.frost += Math.max(-dt / 40, Math.min(dt / 60, x - this.frost)); } // ice takes its time: from the sill to the top in a minute
     this.steam += Math.max(-dt / 50, Math.min(dt / 60, this.mean('steam') - this.steam)); this.mix();
   }
@@ -138,7 +148,7 @@ export class Day {
     now.kind[0] = now.kind[0] * (.35 + .65 * hard); now.kind[3] *= .55 + .45 * hard; // what falls takes light away, by as much as this sky has to do with it: never all at once when the last flake is down
     const thick = Math.max(f.snow, f.rain * .6); now.haze[3] *= mix(1, .78 + .34 * thick, wet);
     // passing clouds take some of the sun
-    const veil = (.80 + .20 * smooth(this.slow(t / 21, this.seed + 31) * 1.6)); for (const f of ['sunOut', 'sunIn']) now[f] = now[f].map(v => v * veil); now.wind = now.wind.map(v => v * (.75 + .6 * gust)); now.ground = this.ground; now.storm = ((much.storm || 0) + (much.rain || 0) * (1 - this.grip)) * wet * hard; // the game's rain is only rain; it has storms for the rest
+    const veil = (.80 + .20 * smooth(this.slow(t / 21, this.seed + 31) * 1.6)); for (const f of ['sunOut', 'sunIn']) now[f] = now[f].map(v => v * veil); now.wind = now.wind.map(v => v * (.75 + .6 * gust)); now.blow = null; now.ground = this.ground; now.storm = ((much.storm || 0) + (much.rain || 0) * (1 - this.grip)) * wet * hard; // the game's rain is only rain; it has storms for the rest
     now.frost = this.frost; now.steam = this.steam;
     // the end of every day has a colour of its own, and mist of its own in the valley
     const h = this.seed + t / 190, i = Math.floor(h), e = smooth(h - i), n = DUSK.length, sun = Math.min(1, now.sunOut[0] / 9) * (1 - now.kind[3]), low = this.slow(t / 80, this.seed + 17), v = this.mean('viewGain', 0) + this.mean('viewGain', 1); now.dusk = DUSK[i % n].map((x, j) => mix(x, DUSK[(i + 1) % n][j], e) * (.06 + .94 * sun) * (.30 + .60 * low) * v * .62);
@@ -153,14 +163,17 @@ export class Day {
   // It is in the air. The sun goes out, the light turns the colour of a bruise, the wind gets up, and far away it lightens. All of that may still come to nothing
   brood(m) {
     const n = this.now, t = this.t, up = this.slow(t / 2.6, this.seed + 71), dim = (v, k, c = [1, 1, 1]) => v.map((x, i) => x * (1 - k * m) * mix(1, c[i], m)), sick = this.white ? [.96, 1, 1.05] : [.86, 1.05, .84]; n.gust = mix(n.gust, .25 + .75 * up, m * .8); const w = (.55 + .75 * up) * m; n.wind = [mix(n.wind[0], 2.7, w), mix(n.wind[1], -1.4, w), Math.max(n.wind[2], mix(n.wind[2], 2.2, w))];
-    n.sunOut = dim(n.sunOut, .94); n.sunIn = dim(n.sunIn, .95); n.sky = dim(n.sky, .46, sick); n.skyIn = dim(n.skyIn, .55, sick); n.view = dim(n.view, .52, sick); n.over = dim(n.over, .45, sick); n.dusk = dim(n.dusk, .7); n.lamp = n.lamp.map(v => v * (1 - (.16 + .16 * this.slow(t * 1.1, this.seed + 23)) * m)); /* the flames duck when something leans on the house */ n.haze = [...dim(n.haze.slice(0, 3), .45, sick), mix(n.haze[3], .55, .5 * m)]; n.expose = n.expose.map(v => v * (1 - .10 * m)); n.kind = n.kind.slice();
+    const deep = this.white ? 0 : 1; /* before a tornado the sky goes nearly black */ n.sunOut = dim(n.sunOut, .96); n.sunIn = dim(n.sunIn, .96); n.sky = dim(n.sky, .46 + .20 * deep, sick); n.skyIn = dim(n.skyIn, .55 + .10 * deep, sick); n.view = dim(n.view, .52 + .20 * deep, sick); n.over = dim(n.over, .45 + .27 * deep, sick); n.dusk = dim(n.dusk, .7); n.lamp = n.lamp.map(v => v * (1 - (.16 + .16 * this.slow(t * 1.1, this.seed + 23)) * m)); /* the flames duck when something leans on the house */ n.haze = [...dim(n.haze.slice(0, 3), .45 + .27 * deep, sick), mix(n.haze[3], .55, .5 * m)]; n.expose = n.expose.map(v => v * (1 - .10 * m)); n.kind = n.kind.slice();
     if (this.white) n.fall.snow = Math.max(n.fall.snow, .35 * m * m * up); else { const wet = Math.min(1, n.fall.rain * 3); n.fall.dust = Math.max(n.fall.dust, .55 * m * m * (1 - .8 * wet) * (.4 + .6 * up)); n.kind[3] = Math.max(n.kind[3], .38 * m * m * (1 - wet)); n.storm = Math.max(n.storm, m > .5 ? m * .75 : 0); }
   }
   // and what a tornado makes of both: the air is full of dirt or snow, the rain comes sideways, and it thunders
   gale(f) {
-    const n = this.now, t = this.t, white = this.white, up = .55 + .45 * this.slow(t / 1.3, this.seed + 5), dim = (v, k) => v.map(x => x * (1 - k * f)); n.gust = mix(n.gust, up, f); n.wind = n.wind.map((v, i) => mix(v, [4.6, -2.0, 3.6][i] * (.70 + .50 * up), f));
-    n.sunOut = dim(n.sunOut, .92); n.sunIn = dim(n.sunIn, .94); n.sky = dim(n.sky, .40); n.skyIn = dim(n.skyIn, .46); n.view = dim(n.view, .42); n.haze[3] = mix(n.haze[3], .80, f * .75); n.kind = n.kind.slice(); const wet = n.fall.rain > .02;
-    n.lamp = n.lamp.map(v => v * (1 - (.20 + .45 * this.slow(t * 1.5, this.seed + 41) + .15 * this.slow(t * .45, this.seed + 11)) * f)); // now and then they are all but out
+    const n = this.now, t = this.t, white = this.white, up = .55 + .45 * this.slow(t / 1.3, this.seed + 5), w0 = n.wind.slice(), dim = (v, k) => v.map(x => x * (1 - k * f)); n.gust = mix(n.gust, up, f); n.wind = n.wind.map((v, i) => mix(v, [4.6, -2.0, 3.6][i] * (.70 + .50 * up), f));
+    const veer = (this.slow(t / 1.9, this.seed + 13) - .5) * 1.3, hard = (white ? 8.6 : 12.5) * (.62 + .55 * up), dark = white ? 0 : f; // it comes round the house in turns, now from the left and now more from the front
+    n.blow = [mix(w0[0], hard * Math.cos(veer - .28), f), mix(w0[1], hard * Math.sin(veer - .28), f), mix(w0[2], white ? 4.6 : 6.4, f)];
+    const been = this.loom && !white ? this.loom : 0, k = (a, b) => 1 - (1 - a * f) * (1 - (b - a) / (1 - a) * dark * (1 - .75 * been)), low = (v, a, b) => { const s = 1 - k(a, b); return v.map((x, i) => x * s * mix(1, [.94, 1, .86][i], dark)); };
+    n.sunOut = dim(n.sunOut, .97); n.sunIn = dim(n.sunIn, .97); n.sky = low(n.sky, .40, .80); n.skyIn = low(n.skyIn, .46, .74); n.view = low(n.view, .42, .93); n.dusk = low(n.dusk, .20, .93); n.over = low(n.over, .20, .86); n.haze = [...low(n.haze.slice(0, 3), .10, .86), mix(n.haze[3], .80, f * .75)]; n.kind = n.kind.slice(); const wet = n.fall.rain > .02;
+    n.lamp = n.lamp.map(v => v * (1 - (.14 + .38 * this.slow(t * 1.5, this.seed + 41) + .15 * this.slow(t * .45, this.seed + 11)) * f)); // now and then they are all but out
     if (white) { n.fall.snow = Math.max(n.fall.snow, 1.6 * f); n.kind[2] = Math.max(n.kind[2], .6 * f); } else { n.fall.dust = Math.max(n.fall.dust, (wet ? .8 : 1.5) * f); n.kind[3] = Math.max(n.kind[3], (wet ? .5 : .9) * f); n.storm = Math.max(n.storm, f > .4 ? f : 0); if (wet) { n.fall.rain = Math.max(n.fall.rain, 1.6 * f); n.kind[0] = Math.max(n.kind[0], f); } }
   }
   // What the hour makes of the weather.

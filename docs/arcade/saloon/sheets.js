@@ -1,7 +1,7 @@
 // The first time a song has been played to its end, somebody's sheet of it comes in at the door on the wind, goes once
 // round the room and stops before the eyes of whoever played. A click, and it turns over and goes to where music
 // belongs, on top of the pile that leans above the keys. A click on the pile, and it lies fanned out in the hand to be
-// thumbed through: the one under the finger stands up, and a slip of paper says what it is and how well it was played.
+// thumbed through: the one under the finger stands up and shows its title and its stars.
 import * as T from './vendor/three.js';
 import {Paper} from './paper.js';
 import {Pack, block, GY} from './pack.js';
@@ -9,7 +9,7 @@ import {engrave, sign, PAGE, STAR, SEAL} from './engraver.js';
 import {ROOMLIGHT, light, solid, AIRY, put} from './props.js';
 
 const V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), M = () => new T.Matrix4(), Q = () => new T.Quaternion(), sat = x => Math.max(0, Math.min(1, x)), ease = x => { x = sat(x); return x * x * (3 - 2 * x); }, mix = (a, b, k) => a + (b - a) * k;
-const FULL = .5556, WIDE = .45 * FULL, HIGH = .60 * FULL, ACROSS = 40, UP = 54, SLIP = [.300, .056], DOTS = [1280, 239]; /* one upon the other, and how far they lean back */
+const FULL = .5556, WIDE = .45 * FULL, HIGH = .60 * FULL, ACROSS = 40, UP = 54; /* one upon the other, and how far they lean back */
 const THICK = .0007, LEAN = .1358, NX = 20, NY = 27;
 const VERTEX = `precision highp float; in vec4 aP, aO; in vec2 aN, uv; uniform mat4 modelMatrix, uVP, uWas, uMoved; uniform vec3 uEye; uniform float uNear; out vec3 vP, vN; out vec2 vU; out vec4 vNow, vOld;
 vec3 unoct(vec2 e) { vec3 n = vec3(e, 1. - abs(e.x) - abs(e.y)); if (n.z < 0.) n.xy = (1. - abs(n.yx)) * vec2(n.x < 0. ? -1. : 1., n.y < 0. ? -1. : 1.); return normalize(n); }
@@ -46,11 +46,10 @@ void main() {
   finish(front ? c * under(u) : c, n, rough, .10 + .3 * on, vNow, vOld); }`;
 const GOLD = `float leaf(vec2 u) { vec2 k = vec2(1., ${(PAGE[1] / PAGE[0]).toFixed(5)}); float d = 1.; for (int i = 0; i < 5; i++) { float a = clamp(uInk.x - float(i), 0., 1.); if (a <= 0.) continue; d = min(d, five((u - vec2(${STAR.x}, ${STAR.y} - ${STAR.step} * float(i))) * k, ${STAR.r} * mix(1.7, 1.04, a))); }
   if (uInk.y > 0.) { vec2 q = (u - vec2(${SEAL.x}, ${SEAL.y})) * k; float a = atan(q.y, q.x), r = ${SEAL.r} * mix(1.6, 1., uInk.y); d = min(d, length(q) - r * (1. + .035 * cos(a * 28.))); } return -d; }`, FRAGMENT = written(GOLD), BLOCK_FRAGMENT = written(GOLD, true);
-const SLIP_FRAGMENT = written(`float leaf(vec2 u) { vec2 k = vec2(${(SLIP[0] / SLIP[1]).toFixed(4)}, 1.); float d = 1.; for (int i = 0; i < 5; i++) { float a = clamp(uInk.x - float(i), 0., 1.); if (a <= 0.) continue; d = min(d, five((u - vec2(.5 + (float(i) - 2.) * .066, .235)) * k, .150 * mix(1.5, .93, a))); } return -d * .22; }`);
 // the shade a sheet throws on the wood behind it
 const SHADE_VERTEX = `precision highp float; in vec3 position; uniform mat4 modelMatrix, uVP; out vec2 at; void main() { at = position.xy * 2.; vec4 w = uVP * modelMatrix * vec4(position.xy * vec2(${(WIDE * 1.10).toFixed(4)}, ${(HIGH * 1.06).toFixed(4)}) + vec2(.003, -.005), -.0007, 1.); w.z -= .00001 * w.w; gl_Position = w; }`;
 const SHADE_FRAGMENT = `precision highp float; layout(location = 0) out vec4 o0; in vec2 at; uniform float uDark; void main() { vec2 d = smoothstep(vec2(1.), vec2(.86), abs(at)); o0 = vec4(0., 0., 0., .30 * d.x * d.y * uDark); }`;
-export const sources = () => [[VERTEX, FRAGMENT], [LAYER, FRAGMENT], [BLOCK, BLOCK_FRAGMENT], [VERTEX, SLIP_FRAGMENT], [SHADE_VERTEX, SHADE_FRAGMENT]];
+export const sources = () => [[VERTEX, FRAGMENT], [LAYER, FRAGMENT], [BLOCK, BLOCK_FRAGMENT], [SHADE_VERTEX, SHADE_FRAGMENT]];
 
 // how the pile leans: one shape for all of them, whichever way each is turned, for they lie on one another
 const lean = (x, y) => { const c = (Math.abs(x) / .125) ** 3, up = Math.max(0, y / .167), low = Math.max(0, -y / .167), side = c / (1 + c); return .0013 + .0100 * up * up * side + .0014 * low * low * side + .0007 * Math.sin(x * 36 + y * 12) + .0005 * Math.sin(y * 38); };
@@ -92,13 +91,13 @@ export class Sheets {
   // band: who listens and keeps count (songs.js); say(what, ...): what is heard of it
   constructor(S, eye, band, sound, tips) {
     this.S = S; this.eye = eye; this.band = band; this.sound = sound; this.tips = tips; this.all = new Map(); this.order = []; this.wait = []; this.up = null; this.small = S.tier > 2 ? [576, 768] : [384, 512]; this.k = 0; this.rx = this.ry = 0; this.still = matchMedia('(prefers-reduced-motion: reduce)'); this.large = document.createElement('canvas');
-    this.fan = {on: false, k: 0, at: 0, pick: 0, low: 0, tag: 0, gap: null, swap: null, late: 0}; // gap: whom the others have made room for; swap: who has to come out on top before the hand closes
+    this.fan = {on: false, k: 0, at: 0, pick: 0, low: 0, gap: null, swap: null, late: 0}; // gap: whom the others have made room for; swap: who has to come out on top before the hand closes
     // The pack, and where it is: this.F, and a moment ago this.Fw. At home it leans on the ledge above the keys, a hair in front of the piano
     this.pack = new Pack(WIDE, HIGH); this.nest = tips.piano.clone().multiply(M().makeTranslation(-.17, .879 * 1.1 + HIGH / 2 * Math.cos(LEAN) + .006, .4148)).multiply(M().makeRotationX(-LEAN)); this.unnest = this.nest.clone().invert(); tips.pile = {to: this.unnest, from: this.nest, out: [3, 5], lo: V(-WIDE / 2, -HIGH / 2, -.05), hi: V(WIDE / 2, HIGH / 2, .01), many: () => this.fan.on || this.fan.k > .001 ? 0 : this.laid.length}; this.F = this.nest.clone(); this.Fw = this.nest.clone(); this.loose = true; this.wide_ = 0; this.leaving = this.joining = null; this.space = [[], []];
     this.own = light(S); this.own.uOver = {value: new T.Vector4(0, 0, 0, 0)}; this.own.uNear = {value: 0}; this.same = {...this.own, uNet: {value: this.pack.net}, uPack: {value: this.F}, uPackWas: {value: this.Fw}}; this.air = [];
     { const uv = [], idx = []; for (let j = 0; j <= UP; j++) for (let i = 0; i <= ACROSS; i++) { uv.push(i / ACROSS, j / UP); if (i && j) { const k = j * (ACROSS + 1) + i, a = k - ACROSS - 2; idx.push(a, a + 1, k - 1, k - 1, a + 1, k); } } const g = this.page = new T.BufferGeometry(); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx); }
     this.below = put(S, S.scene, new T.BufferGeometry(), solid(BLOCK, BLOCK_FRAGMENT, {...this.own, uPack: {value: this.nest}, uPage: {value: null}, uTone: {value: new T.Vector4(.9, .33, 0, 0)}}, {side: T.DoubleSide})); this.below.visible = false; { const plane = new T.PlaneGeometry(1, 1); plane.deleteAttribute('uv'); plane.deleteAttribute('normal'); this.shade = put(S, S.late, plane, solid(SHADE_VERTEX, SHADE_FRAGMENT, {...this.own, uDark: {value: 1}}, AIRY), 0); this.shade.visible = false; }
-    this.ready = document.fonts.load('40px "Cascade Wood"').catch(() => {}).then(() => { const b = band.book; for (const i of Object.keys(b).map(Number).sort((x, y) => b[x].at - b[y].at)) this.make(i); this.lay(true); this.write(); this.fetch().q = null; });
+    this.ready = document.fonts.load('40px "Cascade Wood"').catch(() => {}).then(() => { const b = band.book; for (const i of Object.keys(b).map(Number).sort((x, y) => b[x].at - b[y].at)) this.make(i); this.lay(true); this.fetch().q = null; });
   }
   get out() { return !!this.up || this.fan.on; }
   get held() { const p = this.up?.paper; return this.fan.on || !!this.up && (!p || p.mode !== 'in' || p.t > 1.5); } // to be put away again
@@ -166,11 +165,11 @@ export class Sheets {
     const f = this.fan; if (this.joining) return; if (this.up) { if (f.on && this.up.paper?.mode === 'out') this.rejoin(); else this.away(); return; }
     if (f.on) { if (h.i === undefined) return this.close(); if (f.k < .75) return; /* they are not there yet */ if (finger && h.i !== f.pick) return this.thumb(h.i); this.thumb(h.i); const a = this.all.get(this.order[h.i]); if (a.paper) return; this.print(a, true); return this.take(a); }
     const a = this.all.get(h.no); if (!a || a.paper || f.k) return; if (this.order.length < 2) { this.print(a, true); this.take(a); return; }
-    f.on = true; f.swap = f.gap = null; f.pick = f.at = this.order.length - 1; this.loose = true; this.slip(); this.say(a, 'off'); this.sound.book?.('riffle');
+    f.on = true; f.swap = f.gap = null; f.pick = f.at = this.order.length - 1; this.loose = true; this.say(a, 'off'); this.sound.book?.('riffle');
   }
   // which of those in the hand lies under this point of the window
   under(x, y) { if (this.up || !this.fan.on || !this.row) return {kind: 'sheet', t: .1}; const {left, total, dist, mid} = this.row, e = this.eye, X = (x / innerWidth * 2 - 1) * e.wide * dist - left, Y = (1 - y / innerHeight * 2) * e.half * dist - mid; if (X < -.03 || X > total + .03 || Math.abs(Y) > HIGH / 2 + .05) return {kind: 'leaf', t: .1}; return {kind: 'sheet', t: .1, i: Math.round(sat(X / total) * (this.order.length - 1))}; }
-  thumb(i) { const f = this.fan; if (i === undefined || i === f.pick || this.up || this.joining) return; f.pick = i; this.slip(); this.sound.book?.('riffle'); }
+  thumb(i) { const f = this.fan; if (i === undefined || i === f.pick || this.up || this.joining) return; f.pick = i; this.sound.book?.('riffle'); }
   rejoin() { const a = this.up, p = a.paper; this.up = null; this.joining = a; p.mode = 'join'; p.t = 0; p.done = false; p.a0 = p.c.clone(); p.q0 = p.q.clone(); this.say(a, 'off'); }
   // Everything back to the piano. What has been looked at goes on top, as it does with everybody
   close() { const f = this.fan; if (this.joining) { this.up = this.joining; this.joining = null; } const had = this.up; if (had) this.away(); if (!f.on) return; f.on = false; f.late = 0; f.gap = f.swap = null; const no = this.order[f.pick]; if (!had?.paper && no !== undefined && no !== this.order.at(-1)) f.swap = f.gap = no; this.sound.sheet?.('off'); f.heard = false; }
@@ -180,17 +179,6 @@ export class Sheets {
     if (this.order.at(-1) !== a.no) this.top(a.no); p.lie(a.home); p.t = 0; p.near = false; p.a0 = p.c.clone(); p.q0 = p.q.clone(); p.k0 = p.k; p.heard = []; p.mode = 'back'; this.up = null; this.say(a, 'off'); if (a.all) { a.all = false; this.due = 1.5; }
   }
 
-  // ---- the slip of paper that says what one is looking at
-  write() {
-    const g = new T.BufferGeometry(), nx = 30, ny = 4, P = [], N = [], uv = [], idx = [], [w, h] = SLIP; for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) { const s = i / nx, t = j / ny, x = (s - .5) * w, rag = i && i < nx ? 0 : .0016 * Math.sin(j * 5.1 + i), z = .010 * (2 * s - 1) ** 2 + .0012 * Math.sin(s * 11 + t * 2), dz = (.040 * (2 * s - 1) + .0132 * Math.cos(s * 11 + t * 2)) / w, l = Math.hypot(dz, 1), n = [-dz / l, 0, 1 / l], q = Math.abs(n[0]) + n[2]; P.push(x + rag, (t - .5) * h + (j && j < ny ? 0 : .0007 * Math.sin(i * 2.7 + j)), z, 0); N.push(n[0] / q, 0); uv.push(s, t); if (i && j) { const k = j * (nx + 1) + i, a = k - nx - 2; idx.push(a, a + 1, k - 1, k - 1, a + 1, k); } }
-    g.setAttribute('aP', new T.BufferAttribute(new Float32Array(P), 4)); g.setAttribute('aO', g.attributes.aP); g.setAttribute('aN', new T.BufferAttribute(new Float32Array(N), 2)); g.setAttribute('uv', new T.BufferAttribute(new Float32Array(uv), 2)); g.setIndex(idx); const c = this.words = document.createElement('canvas'); [c.width, c.height] = DOTS; this.wordy = new T.CanvasTexture(c); this.wordy.anisotropy = 8;
-    this.tagged = {uPage: {value: this.wordy}, uInk: {value: new T.Vector4(0, 0, 1, 77)}, uTone: {value: new T.Vector4(.75, .28, 0, 0)}, uMoved: {value: M()}}; this.tag = put(this.S, this.S.scene, g, solid(VERTEX, SLIP_FRAGMENT, {...this.own, ...this.tagged}, {side: T.DoubleSide})); this.tag.visible = false; this.slip();
-  }
-  slip() {
-    const no = this.order[this.fan.pick], b = this.band.book[no], s = this.band.songs[no], c = this.words?.getContext('2d'); if (!c || !s || !b) return; const [W, H] = DOTS, title = s.title.toUpperCase(); c.fillStyle = '#fff'; c.fillRect(0, 0, W, H); c.fillStyle = c.strokeStyle = '#2a1a10'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; let size = 98; do c.font = `${size}px "Cascade Wood", Georgia, serif`; while (c.measureText(title).width > W * .92 && (size -= 3) > 30); c.fillText(title, W / 2, H * .50 + size * .06);
-    c.lineWidth = 5; c.lineJoin = 'round'; for (let i = 0; i < 5; i++) { const x = W * (.5 + (i - 2) * .066), y = H * (1 - .235), r = H * .150; c.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, q = k % 2 ? r * .42 : r; c.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); } c.closePath(); c.stroke(); }
-    c.lineWidth = 3; for (const d of [-1, 1]) { c.beginPath(); c.moveTo(W / 2 + d * W * .19, H * .765); c.lineTo(W / 2 + d * W * .44, H * .765); c.stroke(); c.save(); c.translate(W / 2 + d * W * .315, H * .765); c.rotate(Math.PI / 4); c.fillRect(-7, -7, 14, 14); c.restore(); } this.wordy.needsUpdate = true; this.tagged.uInk.value.x = b.stars;
-  }
   // Where everybody would like to be: on the pile, or spread out in the hand, or in between. The one that is meant lies free
   // of the others, which part to its right and are pushed aside by it; of the rest one sees the margin, where the gold is
   // what is common to all of them, wherever one lies and however it is turned: the lean of the pile, the bow of a hand
@@ -211,13 +199,12 @@ export class Sheets {
   hand(dt, time, mx, my) {
     const f = this.fan, v = this.eye, n = this.order.length, calm = this.still.matches; this.Fw.copy(this.F);
     if (f.swap !== null) { f.late += dt; const a = this.all.get(f.swap); if (calm || a.paper || f.late > .7 || this.clear(a)) { f.swap = f.gap = null; this.top(a.no); f.pick = f.at = n - 1; } } else f.k = calm ? +f.on : sat(f.k + (f.on ? dt / 1.0 : -dt / .92));
-    let e = 0, light = 0; if (!f.k) { if (this.row) { this.row = null; f.gap = null; this.tag.visible = false; this.F.copy(this.nest); this.sound.sheet?.('slap'); } }
+    let e = 0, light = 0; if (!f.k) { if (this.row) { this.row = null; f.gap = null; this.F.copy(this.nest); this.sound.sheet?.('slap'); } }
     else {
       const fresh = !this.row, half = v.half, dist = Math.max(HIGH / (half * 2 * .585), WIDE * 1.45 / (v.wide * 2 * .92), .42), seen = v.wide * 2 * dist, free = WIDE * .94, gap = Math.max(.0045, Math.min(.062, (seen * .88 - WIDE - free) / Math.max(1, n - 1))), part = Math.max(.02, Math.min(free - gap, seen * .95 - WIDE - gap * (n - 1))), total = WIDE + gap * (n - 1) + part, mid = half * dist * .115; this.row = {left: -total / 2, total, dist, mid, gap, part};
       f.at += (f.pick - f.at) * (1 - Math.exp(-dt * 13)); if (Math.abs(f.pick - f.at) < 1e-4) f.at = f.pick; f.low += ((this.up ? 1 : 0) - f.low) * Math.min(1, dt * 6); const back = V().setFromMatrixColumn(v.look, 2), up = V().setFromMatrixColumn(v.look, 1), right = V().setFromMatrixColumn(v.look, 0), far = dist + .16 * f.low, base = v.at.clone().addScaledVector(back, -far).addScaledVector(up, (v.shift || 0) * far - .07 * f.low + .0012 * Math.sin(time * .9)).addScaledVector(right, v.ray[2].dot(right) * far), look = Q().setFromRotationMatrix(M().makeBasis(right, up, back)), one = V(), p0 = V(), q0 = Q();
       // first straight up, for it stands behind the edge of the lid, then in an arc to the hand
       const K = f.k, thick = this.laid.length * THICK, u = ease((K - .05 - thick * 1.6) / (.77 - thick * 1.6)), g = 1 - u, way = V(1.18, 1.62, -.55); e = ease((K - .36) / .64); light = ease(K * 1.2); this.nest.decompose(p0, q0, one); const p = base.clone().multiplyScalar(u * u).addScaledVector(p0, g * g).addScaledVector(way, 2 * u * g); p.y += (.048 + thick * .5) * ease(K / .09) * (1 - ease((K - .2) / .4)); this.F.compose(p, q0.slerp(look, u), V(1, 1, 1));
-      { const t = this.tag, x = -total / 2 + WIDE / 2 + f.at * gap, big = Math.min(1.25, seen * .9 / SLIP[0]); f.tag += ((f.on && K > .7 && !this.up ? 1 : 0) - f.tag) * Math.min(1, dt * 9); t.visible = f.tag > .01; this.tagged.uMoved.value.copy(t.matrixWorld); p.copy(base).addScaledVector(right, x * .55).addScaledVector(up, mid - HIGH / 2 - .056 - .10 * (1 - f.tag)).addScaledVector(back, .05); const m = M().compose(p, look.clone().multiply(Q().setFromEuler(new T.Euler(-.10 + my * .04, mx * .08, -.012))), V(big, big, big)); t.matrix.copy(m); t.matrixWorld.copy(m); if (fresh) this.tagged.uMoved.value.copy(m); }
     }
     this.wide_ = e; if (!this.loose) return; this.aims(e, mx, my); const all = this.laid, layers = all.map(a => a.l), A = this.F.elements, B = this.Fw.elements, rate = c => dt ? (A[8] * (A[c] - B[c]) + A[9] * (A[c + 1] - B[c + 1]) + A[10] * (A[c + 2] - B[c + 2])) / dt : 0; if (calm && f.k !== this.was_) { for (const l of layers) this.set(l, e); this.was_ = f.k; }
     all.forEach(a => { const d = Math.max(0, 1 - Math.abs(this.order.indexOf(a.no) - f.at)); a.own.uInk.value.z = light; a.own.uTone.value.set(mix(.9, mix(.56, .90, d), light), mix(.33, mix(.18, .33, d), light), 0, 0); });

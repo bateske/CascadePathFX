@@ -172,10 +172,6 @@ export async function outside(b) {
     b.add({...out, mat: 'straw', tint: 1, pos, nor, uv, idx, kind: 'V', dry: true});
   }
 
-  // Beams over the porch. They stand behind the visitor and only their shadows are seen.
-  for (const x of [2.35, 3.15, 4.0, 4.9, 5.8]) solid(b, new THREE.BoxGeometry(.15, .16, 4.4), {node: 'shade', mat: 'soot', matrix: at(x, 3.95, F + 2.4)});
-  solid(b, new THREE.BoxGeometry(5, .16, .15), {node: 'shade', mat: 'soot', matrix: at(4.6, 3.8, F + 4.4)});
-  solid(b, new THREE.BoxGeometry(.16, 4, .16), {node: 'shade', mat: 'soot', matrix: at(3.3, 1.9, F + 4.4)});
   snow(b, edge);
 }
 

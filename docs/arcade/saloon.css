@@ -222,6 +222,7 @@ b { color: var(--lamp); font-weight: inherit; }
 /* Next to the game there is nothing to read, and the three buttons keep quiet until they are wanted. */
 .playing :is(.brand, footer, #help span) { display: none; }
 .playing header { justify-content: flex-end; }
+body:not(.playing) #full { display: none; } /* In the street there is no game to go up to. */
 .playing nav { gap: 0; }
 .playing :is(#help, #sound, #full) { width: 42px; height: 42px; padding: 0; background: none; border: none; box-shadow: none; opacity: .45; }
 .playing :is(#help, #sound, #full):is(:focus-visible, :active) { opacity: 1; }
@@ -455,6 +456,7 @@ dialog.bound :is(h2, .leaf) { position: absolute; display: block; width: 1px; he
 :is(dialog.bound #back, #home):focus-visible { outline-color: var(--cream); }
 #home { visibility: hidden; opacity: 0; transition: opacity .25s, visibility .25s; }
 .closeup #home { visibility: visible; opacity: 1; }
+.deep:not(.shown) #home { visibility: visible; opacity: .005; } /* drawn once while the page loads, or the browser stops for it in the middle of the room */
 .closeup nav { visibility: hidden; }
 /* what lies under a sheet of paper cannot be pressed through it */
 .reading .deck { pointer-events: none !important; }
@@ -550,7 +552,7 @@ dialog.bound :is(h2, .leaf) { position: absolute; display: block; width: 1px; he
   .playing :is(#help, #sound, #full) { width: min(5vw, 42px); }
 }
 
-/* ---- full screen: only the game, and the controls where there are fingers to use them */
+/* ---- the game fills the view: nothing else, but the controls where there are fingers to use them */
 .expanded.playing #machine { inset: 0; width: auto; aspect-ratio: auto; translate: none; }
 .expanded.playing :is(.cabinet, .legs, .deck, .tags) { display: none; }
 .expanded.playing .shade { opacity: 1; }
@@ -658,6 +660,7 @@ dialog.bound :is(h2, .leaf) { position: absolute; display: block; width: 1px; he
 .deep :is(header, footer, .brand) { transition: opacity .8s; }
 .deep.down :is(header, footer, .brand, #home) { opacity: 0 !important; pointer-events: none !important; }
 .deep.down #start { pointer-events: none; }
+.deep.down.gone :is(header, footer, .brand, #home, #glove) { transition: none; }
 #glove { transition: opacity .6s; }
 .deep.down #glove { opacity: 0; }
 

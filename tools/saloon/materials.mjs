@@ -17,6 +17,7 @@ export default {
   bartop: M('mahogany', {scuff: [1, .40, .20, .10], coat: .56, coatRough: .18, rough: [.8, 0], bump: 1.7, age: .5, to: [.15, .046, .020]}),
   cherry: M('cherry', {scuff: [.9, .28, .11, .055], coat: .6, coatRough: .14, to: [.10, .028, .015]}),
   piano: M('cherry', {scuff: [.24, .28, .11, .055], coat: .72, coatRough: .11, to: [.10, .028, .015]}), // the one thing here that somebody dusts
+  lid: M('mahogany', {scuff: [.10, .28, .11, .055], coat: .16, coatRough: .34, rough: [.7, .22], bump: 1.5, to: [.155, .043, .022]}), // the top of its key lid, seen from so low that only a bold grain shows, stained like the rest
   worn: M('worn', {scuff: [1, .50, .29, .15], coat: .28, coatRough: .28, to: [.3, .14, .056]}),
   frame: M('worn', {scuff: [1, .42, .225, .11], coat: .28, coatRough: .28, to: [.19, .085, .036]}),
   deck: M('table', {scuff: [.9, .56, .34, .16], coat: .30, coatRough: .26, to: [.42, .20, .066]}),

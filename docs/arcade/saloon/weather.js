@@ -6,6 +6,7 @@ import {shader, pass, target} from './stage.js';
 import {Fire, SOURCES as FIRE} from './fire.js';
 import {Water, SOURCES as GLASS} from './glass.js';
 import {Mist, SOURCES as MIST} from './mist.js';
+import {Gale, LOT, SOURCES as GALE} from './gale.js';
 
 // ---- wind: the plane from the street to the back of the room, walls and all
 const FIELD = {x: -5, z: -3.6, w: 10, h: 12.8, nx: 120, nz: 152};
@@ -26,13 +27,34 @@ const PROJ = `${COMMON}${WORLD} in vec2 uv; layout(location = 0) out vec4 o; uni
 const WAVE = `${COMMON} in vec2 uv; layout(location = 0) out vec4 o; uniform sampler2D t; uniform vec2 px; uniform vec4 uDrop[6]; void main() { vec4 c = texture(t, uv); float n = texture(t, uv + vec2(px.x, 0)).r + texture(t, uv - vec2(px.x, 0)).r + texture(t, uv + vec2(0, px.y)).r + texture(t, uv - vec2(0, px.y)).r; float h = (2. * c.r - c.g + .24 * (n - 4. * c.r)) * .982; for (int i = 0; i < 6; i++) { vec2 e = abs(uv - uDrop[i].xy); e = min(e, 1. - e); float d = length(e) * 2.; h += uDrop[i].z * (exp(-d * d * 9000.) - .5 * exp(-d * d * 3000.)); } o = vec4(h, c.r, 0, 1); }`;
 const SLOPE = `${COMMON} in vec2 uv; layout(location = 0) out vec4 o; uniform sampler2D t; uniform vec2 px; void main() { o = vec4(texture(t, uv - vec2(px.x, 0)).r - texture(t, uv + vec2(px.x, 0)).r, texture(t, uv - vec2(0, px.y)).r - texture(t, uv + vec2(0, px.y)).r, 0, 1); }`;
 
-// ---- things that fall and float. One rule each, worked out on the card from the number of the piece.
-const BITS = `${COMMON}${SHADOW} in vec3 position; in vec4 iR; uniform mat4 uVP; uniform vec3 uRay[3], uEye, uHazeC, uLampC, uSunC, uFlash; uniform vec4 uLamps[6], uFocus, uField; uniform float uTime, uPix; uniform sampler2D uShadow, tWind; uniform Sun uSun; uniform vec4 uWin[3]; uniform float uGlass; out vec2 at; out vec4 tint; out float deep; flat out float sort;
+// ---- things that fall and float. One rule each, worked out on the card from the number of the piece. SOLVED: where it is comes from gale.js, and so does how fast it goes.
+const BITS = `${COMMON}${SHADOW} in vec3 position;
+#ifdef SOLVED
+${LOT} vec4 iR; uniform sampler2D tA, tB; uniform float uShown, uSpare;
+#else
+in vec4 iR;
+#endif
+ uniform mat4 uVP; uniform vec3 uRay[3], uEye, uHazeC, uLampC, uSunC, uFlash; uniform vec4 uLamps[6], uFocus, uField; uniform float uTime, uPix; uniform sampler2D uShadow, tWind; uniform Sun uSun; uniform vec4 uWin[3]; uniform float uGlass; out vec2 at; out vec4 tint; out float deep; flat out float sort;
 #define wrap(x, a, b) (a + mod(x - (a), (b) - (a)))
 vec3 lamps(vec3 p, float a, float b) { vec3 s = vec3(0); for (int i = 0; i < 6; i++) { bool o = uLamps[i].z > 4.7; vec3 l = uLamps[i].xyz - p; s += (o ? a : b) * uLamps[i].w / (dot(l, l) + .02); } return s * uLampC; }
 void main() {
+#ifdef SOLVED
+  int id = gl_InstanceID, row = textureSize(tA, 0).x; vec4 A = texelFetch(tA, ivec2(id % row, id / row), 0), B = texelFetch(tB, ivec2(id % row, id / row), 0); float own = lot(id, 1.), fast = length(B.xyz); iR = vec4(lot(id, 5.), lot(id, 6.), lot(id, 7.), own);
+#endif
   vec3 X = normalize(uRay[0]), Y = normalize(uRay[1]), F = normalize(cross(Y, X)), p, c = vec3(0); float r = .001, a = 1., t = uTime; vec2 q = position.xy; vec3 along = Y; float stretch = 0.; at = q; sort = iR.w;
+#ifdef SOLVED
+  p = A.xyz; if (fast > .02) along = B.xyz / fast;
 #if KIND == 0
+  float wide = width(own); stretch = fast * .0066; r = .00042 + .00026 * wide; c = uHazeC * 2.1 * uFlash + lamps(p, .26, .03); a = B.w > 0. ? 0. : (.11 + .055 * wide) * smoothstep(1., 4.2, distance(p, uEye));
+#elif KIND == 1
+  float big = own * own; big *= big; stretch = .0012 + min(fast, 5.) * .0042; r = .0011 + .0010 * own + .0052 * big; c = uHazeC * 2.1 + lamps(p, .32, .05); a = .92 * smoothstep(.2, 2.2, distance(p, uEye)) * sat(A.w * 2.5) * (B.w > 0. ? smoothstep(0., .45, B.w) : 1.);
+#elif KIND == 2
+  bool hops = own < .4; stretch = fast * .0050; r = hops ? .0007 + .0011 * iR.x : .0007 + .0008 * iR.x * iR.x; float lit = sunlit(uShadow, uSun, p, vec3(0), 0., 1); c = uHazeC * .8 + uSunC * lit * .10 + lamps(p, .14, .02); a = (hops ? B.w > 0. ? .06 : .55 : .34 * sat(A.w * 1.2) * sat((6. + 5. * own - A.w) * .8)) * smoothstep(.3, 2.5, distance(p, uEye));
+#elif KIND == 4
+  if (B.w <= 0. || iR.x > uSpare) { gl_Position = vec4(2, 2, 2, 1); return; } float k = 1. - B.w / (.07 + .07 * own); r = .006 + .0052 * width(own); p.y += r * .75; sort = k; a = .34 * (1. - k); c = uHazeC * 1.3 * uFlash + lamps(p, .26, .03);
+#endif
+  a *= uShown;
+#elif KIND == 0
   float v = 7.6 + 2.2 * iR.w; vec3 w = normalize(vec3(-.10 + .05 * iR.x, -1., .02)); p = vec3(iR.x * 12. - 6., 6. - mod(iR.y * 6.4 + t * v, 6.4), 4.95 + iR.z * 5.0); p.x += (p.y - 2.) * .10; along = -w; stretch = v * .0066; r = .0009; c = uHazeC * 2.1 * uFlash + lamps(p, .26, .03); a = .25 * smoothstep(1., 4.2, distance(p, uEye)); if (p.y < .02) a = 0.;
 #elif KIND == 1
   float v = .55 + .75 * iR.w; p = vec3(iR.x * 11. - 5.5, 5.9 - mod(iR.y * 6.1 + t * v, 6.1), 4.9 + iR.z * 5.2); vec4 w = textureLod(tWind, (p.xz - uField.xy) * uField.zw, 0.); p.x = wrap(p.x + t * .30 + .16 * sin(t * (.7 + iR.w) + iR.x * 40.) + w.x * .35, -5.5, 5.5); p.z = wrap(p.z - t * .05 + .12 * cos(t * (.8 + iR.x) + iR.w * 30.) + w.y * .22, 4.88, 10.1); r = .0022 + .0046 * iR.w * iR.w; stretch = .0025; c = uHazeC * 2.1 + lamps(p, .32, .05); a = .92 * smoothstep(.2, 2.2, distance(p, uEye));
@@ -78,12 +100,16 @@ void main() { float z = textureLod(tLow, gl_FragCoord.xy / uOut, 0.).x, a = tint
 #if KIND == 3
   a *= sq(smoothstep(1., 0., l)) * 2.2;
 #else
+#if KIND == 1 && defined(SOLVED)
+  { float f = atan(at.y, at.x), w = sort * 61.; l /= .90 + .06 * sin(3. * f + w) + .04 * sin(5. * f - w * 1.7); a *= smoothstep(1.05, .35, l); } // crystals that have caught in each other are not round
+#endif
   a *= smoothstep(1., .72, l) * (.82 + .25 * l);
 #endif
 #endif
   o = vec4(tint.rgb * a, a); }`;
 
 export const SOURCES = [FLOW, DIV, PRESS, PROJ, WAVE, SLOPE, ...FIRE, ...GLASS, ...MIST, ...Array.from({length: 9}, (_, KIND) => [BITS, BIT, {KIND}])];
+export const STORM = [...GALE, ...[0, 1, 2, 4].map(KIND => [BITS, BIT, {KIND, SOLVED: 1}])]; // for the machines that can do more
 
 export class Sky {
   constructor(renderer, stage, film, day) {
@@ -94,13 +120,19 @@ export class Sky {
     film.air.uniforms.uField.value.copy(field.value); film.t.tWind.value = this.flow[0].texture;
     { const N = this.N = 256, o = {wrapS: T.RepeatWrapping, wrapT: T.RepeatWrapping}; this.wave = [target(N, N, o), target(N, N, o)]; this.slope = target(N, N, {...o, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true}); const p2 = {value: new T.Vector2(1 / N, 1 / N)}; this.m.wave = shader(WAVE, {t: tex(), px: p2, uDrop: {value: Array.from({length: 6}, () => new T.Vector4(0, 0, 0, 0))}}); this.m.slope = shader(SLOPE, {t: tex(), px: p2}); for (const t of [...this.wave, this.slope]) { renderer.setRenderTarget(t); renderer.setClearColor(0, 0); renderer.clear(); } U.uRipple.value = this.slope.texture; }
     this.water = new Water(renderer, stage.tier > 1 ? 760 : 420); U.uWater.value = this.water.out.value; this.gas = new Fire(renderer, U.uGas, stage.tier); this.day = day; this.bolt = null; this.mist = new Mist(renderer, U); this.mist.start(weather);
-    const quad = new T.PlaneGeometry(2, 2); this.sets = []; const add = (kind, most, side, of) => { const g = new T.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); const d = new Float32Array(most * 4); for (let i = 0; i < d.length; i++) d[i] = Math.random(); g.setAttribute('iR', new T.InstancedBufferAttribute(d, 4)); g.instanceCount = most; const s = stage.side[side];
-      const m = new T.Mesh(g, new T.RawShaderMaterial({glslVersion: T.GLSL3, vertexShader: BITS, fragmentShader: BIT, defines: {KIND: kind}, side: T.DoubleSide, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: {uVP: {value: null}, uRay: U.uRay, uEye: U.uEye, uHazeC: U.uHazeC, uLampC: U.uLampC, uSunC: s.uSunC, uFlash: U.uFlash, uLamps: {value: stage.lamps}, uWin: {value: stage.book.windows.map(w => new T.Vector4((w.x < -3 ? stage.book.windows[1] : w).z, w.w / 2, w.y, w.h))}, uGlass: {value: Math.max(...stage.book.panes.filter(p => p.kind === 'alley').map(p => p.corner[0])) + .018}, uFocus: film.focus, uField: field, uTime: U.uTime, uPix: (this.pix ||= {value: .001}), uShadow: s.uShadow, tWind: film.t.tWind, uSun: s.uSun, tLow: film.t.tLow, tNormal: film.t.tNormal, uOut: film.print.uniforms.uOut}})); m.frustumCulled = false; m.matrixAutoUpdate = false; m.most = most; m.side = side; m.of = of; m.pane = kind > 5; this.scene.add(m); this.sets.push(m); };
+    const quad = new T.PlaneGeometry(2, 2); this.sets = []; const add = this.add = (kind, most, side, of, lot) => { const g = new T.InstancedBufferGeometry(); g.index = quad.index; g.setAttribute('position', quad.attributes.position); if (!lot) { const d = new Float32Array(most * 4); for (let i = 0; i < d.length; i++) d[i] = Math.random(); g.setAttribute('iR', new T.InstancedBufferAttribute(d, 4)); } g.instanceCount = most; const s = stage.side[side];
+      const m = new T.Mesh(g, new T.RawShaderMaterial({glslVersion: T.GLSL3, vertexShader: BITS, fragmentShader: BIT, defines: lot ? {KIND: kind, SOLVED: 1} : {KIND: kind}, side: T.DoubleSide, depthTest: false, depthWrite: false, transparent: true, blending: T.CustomBlending, blendSrc: T.OneFactor, blendDst: T.OneMinusSrcAlphaFactor, uniforms: {...(lot ? {tA: lot.A, tB: lot.B, uShown: this.shown, uSpare: {value: .3}} : {}), uVP: {value: null}, uRay: U.uRay, uEye: U.uEye, uHazeC: U.uHazeC, uLampC: U.uLampC, uSunC: s.uSunC, uFlash: U.uFlash, uLamps: {value: stage.lamps}, uWin: {value: stage.book.windows.map(w => new T.Vector4((w.x < -3 ? stage.book.windows[1] : w).z, w.w / 2, w.y, w.h))}, uGlass: {value: Math.max(...stage.book.panes.filter(p => p.kind === 'alley').map(p => p.corner[0])) + .018}, uFocus: film.focus, uField: field, uTime: U.uTime, uPix: (this.pix ||= {value: .001}), uShadow: s.uShadow, tWind: film.t.tWind, uSun: s.uSun, tLow: film.t.tLow, tNormal: film.t.tNormal, uOut: film.print.uniforms.uOut}})); m.frustumCulled = false; m.matrixAutoUpdate = false; m.most = most; m.side = side; m.of = of; m.pane = kind > 5; m.lot = lot; m.plain = !lot && (kind < 3 || kind === 4); this.scene.add(m); this.sets.push(m); return m; }; this.shown = {value: 0}; this.gale = null;
     add(0, 5400, 'out', 'rain'); add(4, 390, 'out', 'rain'); add(5, 46, 'out', 'drip'); add(1, 15000, 'out', 'snow'); add(2, 9000, 'out', 'dust'); add(6, 320, 'in', 'rain'); add(7, 1360, 'in', 'snow'); add(8, 960, 'in', 'dust'); /* half as much again as an honest day needs */ add(3, 1400, 'in', null); this.setTier(stage.tier);
     if (weather.fall.rain) for (let i = 0; i < 1500; i++) this.water.once(1 / 50, .9);
     for (let i = 0; i < 90; i++) this.blow(1 / 30, i / 30);
   }
   setTier(t) { this.tier = t; this.k = [.12, .2, .4, .65, 1, 1][t]; this.gas?.setTier(t); for (const n in this.S.nodes) { const g = this.S.nodes[n].globe; if (g) g.material.uniforms.uTile.value.set(n[4] % this.gas.n, this.gas.n); } }
+  // The wind in the round (gale.js), and how fine: 0 is without. wide: half of what is seen of the street
+  setGale(grade, wide = 5.6) {
+    wide = Math.max(5.6, Math.min(9.6, wide)); if ((this.gale?.grade || 0) === grade && (!grade || Math.abs(this.gale.wide - wide) < .4)) return; const air = this.F.air.uniforms;
+    if (this.gale) { for (const m of this.sets.filter(m => m.lot)) { this.scene.remove(m); m.geometry.dispose(); m.material.dispose(); } this.sets = this.sets.filter(m => !m.lot); this.gale.dispose(); this.gale = null; air.tVeil = {value: null}; air.uVeil.value = 0; } if (!grade) return;
+    const g = this.gale = new Gale(this.R, this.S, grade, wide); g.wide = wide; air.tVeil = g.wind; air.uCells.value.copy(g.uCells.value); air.uAt.value.copy(g.uAt.value); g.settle(this.day.now); const [rain, snow, dust] = g.lots; for (const [kind, l, of] of [[0, rain, 'rain'], [4, rain, 'rain'], [1, snow, 'snow'], [2, dust, 'dust']]) this.add(kind, l.most, 'out', of, l).solved = true;
+  }
   blow(dt, time) {
     const R = this.R, m = this.m, f = this.flow, u = m.flow.uniforms; u.t.value = f[0].texture; u.dt.value = Math.min(dt, 1 / 24); u.uRun.value.x += dt * u.uWind.value.z * .6; u.uRun.value.y += dt * u.uWind.value.x * .5; if (time !== undefined) this.S.U.uTime.value = time; pass(R, m.flow, f[1]);
     m.div.uniforms.t.value = f[1].texture; pass(R, m.div, this.divT); m.press.uniforms.d.value = this.divT.texture; for (let i = 0; i < 10; i++) { m.press.uniforms.t.value = this.press[0].texture; pass(R, m.press, this.press[1]); this.press.reverse(); }
@@ -114,6 +146,7 @@ export class Sky {
     this.water.step(dt, rain); this.gas.step(dt, inside ? this.day.fury * .3 : Math.min(1, now.gust * now.wind[2] * .5), inside ? (this.calm ? 0 : this.day.fury * .34) : Math.max(0, Math.min(1, (now.wind[2] - .85) / 1.25)) * (this.calm ? .3 : 1), inside); if (panes && this.tier > 1) this.mist.step(dt, now);
     // far lightning, now and then, and only while it storms
     if (now.storm > .45) { this.next -= dt; if (now.wild > .3) this.next = Math.min(this.next, 8 - 5 * now.wild); if (this.next < 0) { const w = now.wild; this.next = (11 + Math.random() * 20) * (1 - w) + (1.6 + Math.random() * 4) * w; this.bolt = {t: 0, a: 1.1 + Math.random() * 1.5 + .5 * this.day.fury, s: Math.random() * 9, x: Math.random() * .9 - .5}; this.onbolt?.(this.bolt.a); } } let f = 0; if (this.bolt) { const b = this.bolt; b.t += dt; const x = b.t; f = b.a * (Math.exp(-x * 16) + .8 * Math.exp(-Math.max(0, x - .14) * 9) * (x > .14 ? 1 : 0) + .25 * Math.exp(-x * 3)) * (.8 + .2 * Math.sin(x * 90 + b.s)); U.uBolt.value.set(b.x, b.s * 37, Math.min(1, f) * (x < .42 ? 1 : 0), 0); if (x > 1.6) { this.bolt = null; U.uBolt.value.z = 0; } } this.flash = this.calm ? f * .25 : f;
-    for (const m of this.sets) { const much = m.of === 'drip' ? drip : m.of ? Math.min(1.5, now.fall[m.of]) / (m.pane ? 1.6 : 1.5) : 1; m.geometry.instanceCount = Math.max(this.meet ? 1 : 0, Math.round(m.most * this.k * Math.min(1, much))); m.visible = !!this.meet || m.geometry.instanceCount > 0 && (m.side === 'in' ? panes || !m.pane : !inside); }
+    const g = this.gale; if (inside) this.F.air.uniforms.uVeil.value = 0; else if (g) { g.step(dt, now, body); this.shown.value = g.k; const f = now.fall; const wet = .040 + .045 * f.snow / (f.snow + f.rain + 1e-3), d = Math.min(1, f.dust / .30); this.F.air.uniforms.uVeil.value = g.k * (wet + (.46 - wet) * d * d * (3 - 2 * d)); } // the last of the dust goes as gently as the first of it came
+    for (const m of this.sets) { const much = m.of === 'drip' ? drip : m.of ? Math.min(1.5, now.fall[m.of]) / (m.pane ? 1.6 : 1.5) : 1; m.geometry.instanceCount = Math.max(this.meet ? 1 : 0, Math.round(m.most * this.k * Math.min(1, much))); if (m.lot) m.geometry.instanceCount = Math.max(this.meet ? 1 : 0, Math.round(m.most * Math.min(1, much))); m.visible = !!this.meet && (!m.lot || !!m.lot.at) || !(m.lot && !m.lot.at) && !(m.plain && g) && m.geometry.instanceCount > 0 && (m.side === 'in' ? panes || !m.pane : !inside); }
   }
 }

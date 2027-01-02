@@ -151,13 +151,13 @@
   // console's memory somewhere in its own, and in there the game keeps its journal
   // (struct Journal in CascadePathFX.cpp). It is known by its shape, so it is found
   // wherever the next build may put it: five names, five healths, a date, a sky.
-  // Nothing is ever written. Copies on the save chip lie above it: the lowest is live.
+  // Reading it changes nothing. Copies on the save chip lie above it: the lowest is live.
   const JOURNAL = 193;
   // The game's luck and its clock lie beside the journal, this many bytes from where that begins: the number that every
   // roll of the dice comes from, what the road is saying (rolling, leaving, trouble, arrived), the hour in ticks, today's
-  // miles, which trouble it is, which page is open, which film is running. The saloon reckons with them what comes next
+  // miles, which trouble it is, what came of it, which page is open, which film is running. The saloon reckons with them what comes next
   // (saloon/oracle.js). The linker decides where they are: node tools/saloon/fate.mjs looks them up and compares.
-  const BESIDE = { seed: -508, film: -505, word: -70, hour: -69, stretch: -68, note: -65, mode: -46 };
+  const BESIDE = { seed: -508, film: -505, word: -70, hour: -69, stretch: -68, note: -65, cause: -47, mode: -46 };
   let book = 0, from = 0, upto = 4e6, astray = 0, sought = 0;
 
   function written(m, p) {
@@ -252,6 +252,8 @@
 
   window.game = {
     journal,
+    // The open page itself, for whoever has business with it: the memory, where the journal begins, and what lies beside it.
+    lend(to) { if (journal()) to(window.Module.HEAPU8, book, BESIDE); },
     music,
     // The splash controls can use Web Audio while the cartridge downloads.
     get audio() { return window.Module?._saudio_context; },

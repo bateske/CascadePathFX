@@ -55,7 +55,7 @@ export class Touch {
     offer(this.rod(V(n.mug.home.elements[12], 1.105, n.mug.home.elements[14]), .062, .135), 'mug'); if (!this.burn.burning) offer(this.box(this.m.copy(n.poster.home).invert(), V(-.225, -.30, -.02), V(.225, .30, .02)), 'poster');
     offer(this.rod(V(this.wick.x, this.wick.y - .205, this.wick.z), .052, .255), 'candle');
     const {count, w, deep} = this.keys, open = this.lid.a < .3; if (open) { const h = this.box(this.white, V(0, -.03, .012), V(count * w, .026, deep)); if (h) offer(h, 'key', this.key(h.at)); }
-    { const a = this.box(this.m.copy(n.fall.m).invert(), V(-.72, -.004, -.014), V(.72, .186, .030)); offer(a, 'fall'); }
+    { const a = this.box(this.m.copy(n.fall.m).invert(), V(-.76, -.004, -.014), V(.76, .197, .036)); offer(a, 'fall'); }
     offer(this.sheets?.find((m, lo, hi) => this.box(m, lo, hi)), 'sheet'); offer(this.cards?.find((m, lo, hi) => this.box(m, lo, hi)), 'card'); offer(this.beer?.find((m, lo, hi) => this.box(m, lo, hi)), 'beer');
     for (const k of ['soft', 'loud']) offer(this.box(this.m.copy(n[k].home).invert(), V(-.035, -.03, -.03), V(.035, .04, .13)), 'pedal', {k});
     if (this.toys.boy) { const {w, h} = this.toys.boy; offer(this.box(this.m.copy(n.boy.home).invert(), V(-w, 0, -.004), V(w, h, .014)), 'boy'); offer(this.box(this.m.copy(n.clock.home).invert(), V(...this.toys.clock.lo), V(...this.toys.clock.hi)), 'clock'); }
@@ -74,7 +74,7 @@ export class Touch {
   taken() { return this.poster.out || this.boy.out || !!this.beer?.held; }
 
   down(x, y, id) {
-    const h = this.find(x, y); if (!h) { if (this.shelves(x, y)) this.play.set(id, {kind: 'bottle', x, y, at: performance.now()}); return null; } const s = this.sound; Object.assign(h, {x, y}); h.when = performance.now(); this.busy = 4; this.play.set(id, h);
+    let h = this.find(x, y); if (h?.kind === 'pane') { const s = this.S.strike(this.o, this.d); if (s && s.far < h.t + .05) h = null; } /* a window has bars, and there may be a shelf before it: only who touches glass touches glass */ if (!h) { if (this.shelves(x, y)) this.play.set(id, {kind: 'bottle', x, y, at: performance.now()}); return null; } const s = this.sound; Object.assign(h, {x, y}); h.when = performance.now(); this.busy = 4; this.play.set(id, h);
     if (h.kind === 'bottle' || h.kind === 'glass') this.nudge(h);
     else if (h.kind === 'mug') { if (this.mug.t < 0) { this.mug.t = 0; s.pew(); } }
     else if (h.kind === 'key') this.press(h, true, id);
@@ -185,7 +185,7 @@ export class Touch {
     if (this.storm > .2) this.rattle(dt); this.candles(dt, time); this.burn.step(dt, time, this.candle.level > .5 && !this.candle.still ? this.wick : null);
     const S = this.S, n = S.nodes, {m, m2, e} = this; this.busy = Math.max(0, this.busy - dt); for (const p of this.bottles) if (p.awake) this.bottle(p, dt);
     if (this.keyState.size) { const d = this.data; for (const [id, k] of this.keyState) { k.was = k.a; k.a += (k.to - k.a) * Math.min(1, dt * (k.to ? 38 : 20)); if (!k.to && k.a < .004 && k.was < .01) { k.a = 0; } const o = ((id & 1) * 64 + (id >> 1)) * 4; d[o] = k.a * .062; d[o + 1] = k.was * .062; if (!k.to && k.a === 0 && k.was === 0) this.keyState.delete(id); } S.keys.needsUpdate = true; }
-    { const l = this.lid, goal = l.shut ? 1 : 0; if (Math.abs(goal - l.a) > 1e-4 || Math.abs(l.v) > 1e-3) { l.v += ((goal - l.a) * (l.shut ? 22 : 30) - l.v * 6.2) * dt; l.a += l.v * dt; if (l.a > 1) { l.a = 1; if (l.v > .25) { this.sound.knock(.22 * Math.min(1, l.v), 120); this.sound.knock(.05, 300, .03); } l.v *= -.18; } if (l.a < 0) { l.a = 0; if (l.v < -.25) this.sound.knock(.08, 190); l.v *= -.15; } S.pose('fall', m.copy(n.fall.home).multiply(m2.makeRotationX(l.a * (Math.PI / 2 + .30)))); } }
+    { const l = this.lid, goal = l.shut ? 1 : 0; if (Math.abs(goal - l.a) > 1e-4 || Math.abs(l.v) > 1e-3) { l.v += ((goal - l.a) * (l.shut ? 22 : 30) - l.v * 6.2) * dt; l.a += l.v * dt; if (l.a > 1) { l.a = 1; if (l.v > .25) { this.sound.knock(.22 * Math.min(1, l.v), 120); this.sound.knock(.05, 300, .03); } l.v *= -.18; } if (l.a < 0) { l.a = 0; if (l.v < -.25) this.sound.knock(.08, 190); l.v *= -.15; } S.pose('fall', m.copy(n.fall.home).multiply(m2.makeRotationX(l.a * (Math.PI / 2 + .20)))); } }
     for (const k of ['soft', 'loud']) { const to = this.feet[k + 'On'] ? 1 : 0; if (Math.abs(to - this.feet[k]) > .002) { this.feet[k] += (to - this.feet[k]) * Math.min(1, dt * 22); S.pose(k, m.copy(n[k].home).multiply(m2.makeRotationX(this.feet[k] * .16))); } }
     { // the stool: a seat on a screw, and legs that may be picked up and put elsewhere
       const s = this.stool, y0 = s.y; s.y += (s.goal - s.y) * Math.min(1, dt * 3.4); s.turn += (s.y - y0) * 62; const held = s.held?.on; if (s.hop > 0) { s.hop -= dt * 1.7; if (s.hop <= 0) { s.hop = 0; this.sound.knock(.12, 130); this.sound.knock(.06, 170, .06); } } const want = held ? .10 : s.hop > 0 ? .085 * Math.sin(Math.PI * s.hop) : 0, was = s.up; s.up += (want - s.up) * Math.min(1, dt * (held ? 9 : 16)); if (!held && was > .02 && s.up <= .02 && !s.hop) { this.sound.knock(.14, 125); this.sound.knock(.06, 180, .05); }

@@ -1,6 +1,6 @@
 // The things that are not made of boards: window panes, bottles, lamp glass, flames, the game's
 // picture, the sky, and the shadows of everything.
-import {COMMON, SEAL, PANES} from './glsl.js';
+import {COMMON, SEAL, PANES, LYING, PACKING} from './glsl.js';
 import {BOX, SAMPLE} from './fire.js';
 import {FROST} from './frost.js';
 import {MIST} from './mist.js';
@@ -8,7 +8,13 @@ import {MIST} from './mist.js';
 const OUT = SEAL;
 const MOVE = `vec2 moved(vec4 now, vec4 old, vec2 jit) { return (now.xy / now.w - jit - old.xy / old.w) * .5; }`;
 
-export const SHADOW_VERTEX = `precision highp float; in vec4 aP; uniform vec4 uBox; uniform mat4 modelMatrix, uLight; void main() { gl_Position = uLight * modelMatrix * vec4(aP.xyz * uBox.w + uBox.xyz, 1.); gl_Position.z = max(gl_Position.z, -1.); }`;
+export const SHADOW_VERTEX = `precision highp float; in vec4 aP; uniform vec4 uBox; uniform mat4 modelMatrix, uLight;
+#ifdef PACKED
+uniform float uDeepSnow;
+#endif
+${LYING}void main() { vec4 p = vec4(aP.xyz * uBox.w + uBox.xyz, 1.);
+${PACKING}#endif
+  gl_Position = uLight * modelMatrix * p; gl_Position.z = max(gl_Position.z, -1.); }`;
 export const SHADOW_FRAGMENT = `precision mediump float; out vec4 o; void main() { o = vec4(1); }`;
 
 export const DARK_VERTEX = `precision highp float; in vec4 aP; uniform mat4 uLight; void main() { gl_Position = uLight * vec4(aP.xyz, 1.); }`;
@@ -67,7 +73,7 @@ void main() {
 // The two windows to the street are looked through: tBehind is the picture as it stands without them. Everything that is
 // on the glass only moves the point on the pane where one looks through, so nothing beside the window gets into it.
 export const STREET_FRAGMENT = `${COMMON}${DROPS}${FROST}${SKIES} layout(location = 0) out vec4 o0; in vec3 vP; in vec4 vW, vNow, vOld, vS;
-uniform sampler2D tBehind; uniform mat4 uVP; uniform vec3 uEye, uFlash; uniform vec4 uJit, uKind, uHaze; uniform int uPath; const vec2 PANE = vec2(1.28, .645);
+uniform sampler2D tBehind, tHaze; uniform float uHazy; uniform mat4 uVP; uniform vec3 uEye, uFlash; uniform vec4 uJit, uKind, uHaze; uniform int uPath; const vec2 PANE = vec2(1.28, .645);
 vec3 through(vec2 m) { m = clamp(vS.xy + m / PANE, vec2(.004, .008), vec2(.996, .992)) - vS.xy; vec4 q = uVP * vec4(vP + vec3(m * PANE, 0.), 1.); return textureLod(tBehind, q.xy / q.w * .5 + .5, 0.).rgb; }
 void main() {
   vec3 v = normalize(vP - uEye); float win = floor(vW.z * .1 + .01), sash = floor(vW.w * .1 + .01); vec2 g = vW.xy, whole = vW.zw - 10. * vec2(win, sash), wave = vec2(fbm(g * vec2(4., 2.) + win * 7.) - .47, fbm(g * vec2(2., 5.) + 30. + sash * 3.) - .47); vec3 n = normalize(vec3(wave * .09, 1.));
@@ -75,12 +81,14 @@ void main() {
   // old glass bends a little, a drop turns the room upside down, ice breaks it up; breath and ice blur it
   vec2 off = wave * .030 - d.xy * d.z * .34 + ice.zw * .16; float wide = (.050 * mild + .085 * ice.x + .012 * uKind.w) * (1. - .9 * max(d.z, d.w)), px = length(fwidth(vP.xy)); vec3 c;
   if (wide < px) c = through(off); else { vec3 s = vec3(0); float W = 0., turn = ign(gl_FragCoord.xy, uJit.z); int N = uPath; for (int i = 0; i < N; i++) { vec3 e = through(off + vogel(i, N, turn) * wide); float w = 1. / (1. + .5 * lum(e)); s += e * w; W += w; } c = s / W; }
+  // what hangs in the street hangs before the glass: it is taken off the picture of the room, and laid over the pane when that is done
+  vec4 air = uHazy > .5 ? textureLod(tHaze, vNow.xy / vNow.w * .5 + .5, 0.) : vec4(0, 0, 0, 1); air.a = max(air.a, .02); c = max(c - air.rgb, 0.) / air.a;
   c *= vec3(.95, .975, .95); c *= 1. - d.z * .40 * smoothstep(.25, .95, length(d.xy)) * (.5 + .5 * d.y);
   vec2 e2 = min(vS.xy, 1. - vS.xy) * vec2(1.3, .9); float e = min(e2.x, e2.y), dirt = smoothstep(.13, 0., e + .10 * fbm(g * 20.)) * .55 + .09 * fbm(g * 8.); c = mix(c, uSkyC * vec3(.09, .075, .055) + lum(c) * .3, dirt * .6);
   c = mix(c, c * .72 + uSkyC * vec3(.075, .085, .095), mild * .80); c = mix(c, c * .30 + uSkyC * vec3(.30, .34, .40) * (.38 + .95 * ice.y + 1.2 * (ice.z + ice.w)), ice.x * .92); if (uKind.w > 0.) c = mix(c, uSkyC * vec3(.22, .13, .06), .28 * (.5 + fbm(g * 5.)));
   // and the street lies on it, faint where one looks straight in
   vec3 r = reflect(v, n), sky = skyAt(r, 1.2); sky = mix(sky, uHaze.rgb, uHaze.w * exp(-max(r.y, 0.) * 3.)) * uFlash; float fr = (.075 + .925 * pow(1. - sat(-dot(v, n)), 5.)) * (1. - .8 * ice.x) * (1. - .5 * mild);
-  o0 = vec4(c * (1. - fr) + sky * fr, 1);
+  o0 = vec4((c * (1. - fr) + sky * fr) * air.a + air.rgb, 1);
 }`;
 
 // ---- bottles: thick glass, drink inside, the room bent through both

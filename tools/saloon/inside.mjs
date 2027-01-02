@@ -163,18 +163,19 @@ function piano(b) {
   for (const s of [-1, 1]) up(.46, .09, .03, s * (iw / 2 - .045), .345, .335, {caps: false}); up(.46, .08, .03, 0, .345, .335, {caps: false});
   for (const s of [-1, 1]) panel(b, M.clone().multiply(at(s * .345, .345, .335)), .56, .46, o);
   face(iw, .30, .055, 0, .640, .47, {face: Y, along: x, r: .004, caps: false}); // the key bed
-  face(iw, .064, .03, 0, .670, .618, {r: .012}); face(iw, .30, .02, 0, .598, .47, {face: neg(Y), caps: false, lm: .5});
+  face(iw, .064, .03, 0, .670, .618, {r: .012, warp: 0}); face(iw, .30, .02, 0, .598, .47, {face: neg(Y), caps: false, lm: .5});
   { // keys: 52 white, 36 black
     const n = 52, kw = .0236, x0 = -n * kw / 2, y = .7125; own('white', x0, y - .010, .454); own('black', x0, y - .010, .454); b.keys = {n, pitch: kw * 1.10, deep: .152 * 1.10}; const ivory = {...room, mat: 'ivory', lm: 1.7, warp: 0, whole: true, seg: 1}, down = new Set();
     for (let i = 0; i < n; i++) { const low = down.has(i) ? .004 : 0; board(b, {...ivory, node: 'white', len: .152, wid: kw - .0011, thk: .020, at: P(x0 + kw * (i + .5), y - low + rnd(-.0003, .0003), .530), along: z, face: Y, r: .0016, tint: rnd(.90, 1.05)}); }
     for (let i = 0; i < n - 1; i++) if (![2, 6].includes((i + 5) % 7)) board(b, {...room, node: 'black', mat: 'ebony', lm: 1.7, warp: 0, seg: 1, len: .096, wid: .0118, thk: .022, at: P(x0 + kw * (i + 1), y + .0115, .503), along: z, face: Y, r: .0028, tint: 1});
-    for (const s of [-1, 1]) face((iw - n * kw) / 2 - .002, .062, .16, s * (n * kw / 2 + (iw - n * kw) / 4), .705, .608, {r: .010});
+    for (const s of [-1, 1]) face((iw - n * kw) / 2 - .002, .050, .157, s * (n * kw / 2 + (iw - n * kw) / 4), .699, .605, {r: .008}); // low enough for the fall to lie over them
     face(iw, .010, .02, 0, .717, .457, {mat: 'crimson', caps: false});
   }
-  { // the fall stands open against the board behind it, and turns down over the keys
-    own('fall', 0, .7385, .447); b.loose.add('fall'); const back = .16, U = v(0, Math.cos(back), -Math.sin(back)), Q = v(0, Math.sin(back), Math.cos(back)), fold = {...o, node: 'fall', len: iw - .012, along: x, whole: true, closed: true, tint: 1.1, lm: 1.6}, on = (h, d) => P(0, .7385 + U.y * h + Q.y * d, .447 + U.z * h + Q.z * d), face_ = Q.clone().transformDirection(M);
-    board(b, {...fold, wid: .166, thk: .015, at: on(.084, .008), face: face_, r: .006}); board(b, {...fold, wid: .022, thk: .022, at: on(.156, .012), face: face_, r: .008});
-    for (const s of [-.28, .28]) ball(b, .0085, {...room, node: 'fall', mat: 'brass', seg: 16, rows: 10, matrix: M.clone().multiply(at(s, .7385 + U.y * .128 + Q.y * .016, .447 + U.z * .128 + Q.z * .016))});
+  { // the fall stands open against the board behind it, and turns down over the keys: nearly level, clear of the black ones, its lip in front of the white ones
+    const high = .742, back = .16; own('fall', 0, high, .447); b.loose.add('fall'); const U = v(0, Math.cos(back), -Math.sin(back)), Q = v(0, Math.sin(back), Math.cos(back)), fold = {...o, node: 'fall', len: iw - .012, along: x, whole: true, closed: true, warp: 0, smooth: true /* a dent in it would stand out on the other side */, tint: 1.1, lm: 1.6}, on = (h, d, px = 0) => P(px, high + U.y * h + Q.y * d, .447 + U.z * h + Q.z * d), face_ = Q.clone().transformDirection(M);
+    board(b, {...fold, wid: .176, thk: .015, at: on(.089, .008), face: face_, r: .006}); board(b, {...fold, wid: .0135, thk: .0365, at: on(.17025, .0325), face: face_, r: .005});
+    board(b, {...fold, mat: 'lid', len: iw - .024, wid: .164, thk: .0012, at: on(.089, -.0082), face: face_.clone().negate(), r: .0006, scale: 1.5, closed: false, caps: false}); // the side that lies on top when it is shut
+    for (const s of [-.28, .28]) ball(b, .0085, {...room, node: 'fall', mat: 'brass', seg: 16, rows: 10, matrix: M.clone().multiply(at(s, high + U.y * .128 + Q.y * .0125, .447 + U.z * .128 + Q.z * .0125))});
   }
   face(iw, .160, .02, 0, .776, .398, {caps: false, lm: 1}); face(iw, .054, .012, 0, .7325, .424, {face: Y, caps: false, r: .002, lm: 1}); // what the fall leaves open behind it when it is shut
   face(iw, .030, .05, 0, .862, .405, {r: .013, caps: false});

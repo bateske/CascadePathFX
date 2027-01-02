@@ -2,6 +2,7 @@
 // and then a lens with a stop, a shutter and a film stock.
 import * as T from './vendor/three.js';
 import {COMMON, SHADOW, OPEN} from './glsl.js';
+import {VOLUME} from './gale.js';
 import {shader, pass, target, sealed, ROOM} from './stage.js';
 import {WEATHER} from './days.js';
 import {TUBE} from './pieces.js';
@@ -56,7 +57,7 @@ void main() {
 }`;
 
 // The air. Sun comes in through the shadow map, lamplight is summed exactly along the ray.
-const AIR = `${COMMON}${RAYS}${SHADOW} in vec2 uv; layout(location = 0) out vec4 o; uniform sampler2D tLow, uShadowIn, uShadowOut, tWind; uniform Sun uSunIn, uSunOut; uniform vec3 uSunInC, uSunOutC, uSkyAir, uLampC, uGlow, uFlash; uniform vec4 uLamps[6], uAir, uAir2; uniform vec4 uField; uniform float uTime, uClear; uniform int MARCH;
+const AIR = `${COMMON}${RAYS}${SHADOW}${VOLUME} uniform sampler2D tVeil; uniform float uVeil; in vec2 uv; layout(location = 0) out vec4 o; uniform sampler2D tLow, uShadowIn, uShadowOut, tWind; uniform Sun uSunIn, uSunOut; uniform vec3 uSunInC, uSunOutC, uSkyAir, uLampC, uGlow, uFlash; uniform vec4 uLamps[6], uAir, uAir2; uniform vec4 uField; uniform float uTime, uClear; uniform int MARCH;
 float phase(float c, float g) { return (1. - g * g) / (12.566 * pow(1. + g * g - 2. * g * c, 1.5)); }
 float halo(vec3 d, float far, vec3 l) { l -= uEye; float b = dot(l, d), h = sqrt(max(dot(l, l) - b * b, 1e-4)) ; return (atan((far - b) / h) + atan(b / h)) / h; }
 void main() {
@@ -67,7 +68,7 @@ void main() {
     vec2 f = (p.xz - uField.xy) * uField.zw; vec4 w = textureLod(tWind, f, 0.); float puff = w.z * step(max(abs(f.x - .5), abs(f.y - .5)), .5) * exp(-max(p.y - .25, 0.) * uAir2.w);
     float n = noise3(p * vec3(1.6, 2.2, 1.6) + vec3(uTime * .05 - w.x * .6, -uTime * .03, uTime * .04 - w.y * .6)); 
     if (in_) { den = uAir.x * (.35 + 1.3 * n) + puff * uAir2.x; amb = uGlow; if (uSunIn.size.w > .5) lit = sunray(uShadowIn, uSunIn, p) * mix(1., uClear, smoothstep(1.05, .60, abs(p.x)) * smoothstep(-.15, .10, p.z) * smoothstep(2.6, 2.0, p.z) * smoothstep(.70, 1.0, p.y)); S += T * den * dt * (uSunInC * lit * pi_ * 12. + amb); }
-    else { float n2 = noise3(p * vec3(.55, .9, .55) + vec3(uAir2.z, 0., uTime * .06)); den = uAir.y * (.3 + 1.4 * n2 * n2 * 1.6) * exp(-max(p.y, 0.) * uAir.z) + puff * uAir2.x; amb = uSkyAir * uFlash; if (uSunOut.size.w > .5) lit = sunray(uShadowOut, uSunOut, p); S += T * den * dt * (uSunOutC * lit * po + amb); }
+    else { float n2 = noise3(p * vec3(.55, .9, .55) + vec3(uAir2.z, 0., uTime * .06)); den = uAir.y * (.3 + 1.4 * n2 * n2 * 1.6) * exp(-max(p.y, 0.) * uAir.z) + (uVeil > 0. ? vol(tVeil, p).w * uVeil * (.40 + 1.2 * noise3(p * vec3(4.6, 6.2, 5.4) - vec3(uAir2.z * 3.4, uTime * .15, 0.))) * step(p.z, uAt.z + uCells.z * uAt.w) * step(abs(p.x), -uAt.x) : puff * uAir2.x); amb = uSkyAir * uFlash; if (uSunOut.size.w > .5) lit = sunray(uShadowOut, uSunOut, p); S += T * den * dt * (uSunOutC * lit * po + amb); }
     T *= exp(-den * dt);
   }
   for (int i = 0; i < 6; i++) { float w = uLamps[i].w; if (w <= 0.) continue; bool out_ = uLamps[i].z > 4.7; float den = out_ ? uAir.y * .6 + .010 : uAir.x + .0015; S += uLampC * w * den * min(halo(d, far, uLamps[i].xyz), 40.) * .075 * uAir.w; }
@@ -172,14 +173,14 @@ export function lut({shadow = [0, 0, 0], light = [1, 1, 1], gamma = 1, colour = 
 }
 
 const COPY = `precision highp float; in vec2 uv; precision highp sampler2D; layout(location = 0) out vec4 o; uniform sampler2D t; void main() { o = textureLod(t, uv, 0.); }`;
-// Through the eyes of somebody who has had some: two of everything that never quite meet, soft edges, a picture that breathes, and lids that are heavy.
-// uDaze: how soft (part of the height), how far apart the two are, how far it bends. uLids: how far they are down, how dark it is
-const DAZE = `precision highp float; in vec2 uv; layout(location = 0) out vec4 o; uniform sampler2D t; uniform vec4 uDaze; uniform vec2 uLids, uOut; uniform float uTime;
+// Through the eyes of somebody who has had some: two of everything that never quite meet, soft edges, a picture that breathes, and in the end the dark.
+// uDaze: how soft (part of the height), how far apart the two are, how far it bends. uDark: how dark it is
+const DAZE = `precision highp float; in vec2 uv; layout(location = 0) out vec4 o; uniform sampler2D t; uniform vec4 uDaze; uniform vec2 uOut; uniform float uTime, uDark;
 vec3 soft(vec2 u, float r, float lod) { vec3 s = vec3(0); for (int i = 0; i < 12; i++) { float a = float(i) * 2.39996, d = sqrt((float(i) + .5) / 12.); vec3 c = textureLod(t, u + r * d * vec2(cos(a) * uOut.y / uOut.x, sin(a)), lod).rgb; s += c * c; } return s / 12.; }
 void main() {
-  vec2 u = uv + uDaze.z * vec2(sin(uv.y * 5.1 + uTime * .83) + .5 * sin(uv.y * 9.7 - uTime * 1.31), sin(uv.x * 4.3 + uTime * .71)) , m = u - .5; u = .5 + m * (1. - uDaze.z * 3.); float edge = dot(m, m), r = (uDaze.x + .010 * uLids.x) * (.75 + 1.3 * edge), lod = max(0., log2(r * uOut.y * .42)); vec2 g = uDaze.y * vec2(uOut.y / uOut.x, .16) * vec2(1., sin(uTime * .37));
+  vec2 u = uv + uDaze.z * vec2(sin(uv.y * 5.1 + uTime * .83) + .5 * sin(uv.y * 9.7 - uTime * 1.31), sin(uv.x * 4.3 + uTime * .71)) , m = u - .5; u = .5 + m * (1. - uDaze.z * 3.); float edge = dot(m, m), r = uDaze.x * (.75 + 1.3 * edge), lod = max(0., log2(r * uOut.y * .42 + 1e-6)); vec2 g = uDaze.y * vec2(uOut.y / uOut.x, .16) * vec2(1., sin(uTime * .37));
   vec3 c = soft(u + g * .5, r, lod); if (uDaze.y > .0004) c = mix(c, soft(u - g * .5, r, lod), .46); c = sqrt(max(c, 0.));
-  float x = uv.x * 2. - 1., y = abs(uv.y * 2. - 1. + .10 * uLids.x), open = 1.55 * (1. - uLids.x) * (1. - .30 * x * x) - .10 * uLids.x, lid = smoothstep(open + .02, open - .30 * (.4 + uLids.x), y); if (uLids.x > .001) c *= mix(1., lid, min(1., uLids.x * 8.)); o = vec4(c * (1. - uLids.y), 1.); }`;
+  o = vec4(c * (1. - uDark), 1.); }`;
 export const SOURCES = [DAZE, COPY, APART, LOW, AO, SSR, SETTLE, AIR, JOIN, TAA, SHRINK, GROW, BLUR, PRINT];
 const HALTON = Array.from({length: 32}, (_, i) => [2, 3].map(b => { let f = 1, r = 0, n = i + 1; while (n) { f /= b; r += f * (n % b); n = Math.floor(n / b); } return r - .5; }));
 
@@ -189,13 +190,13 @@ export class Film {
     this.R = renderer; this.S = stage; this.n = 0; this.keep = 0; const U = stage.U, s = stage.side, u = this.u = {uRay: U.uRay, uEye: U.uEye, uJit: U.uJit, uClip: {value: new V2()}, uPx: {value: new V2()}};
     const tex = () => ({value: null}); this.t = {tDepth: tex(), tNormal: tex(), tColour: tex(), tMove: tex(), tLow: tex(), tAO: tex(), tSSR: tex(), tAir: tex(), tWind: tex()};
     this.apart = shader(APART, {t: tex(), tDepth: this.t.tDepth, uClip: u.uClip}); this.low = shader(LOW, {...u, ...this.t}); this.ao = shader(AO, {...u, ...this.t, uReach: {value: .32}, SLICES: {value: 2}, STEPS: {value: 4}}); this.ssr = shader(SSR, {...u, ...this.t, uVP0: {value: new T.Matrix4()}, MARCH: {value: 28}}); this.settle = shader(SETTLE, {t: tex(), tOld: tex(), tMove: this.t.tMove, tLow: this.t.tLow, tNormal: this.t.tNormal, uKeep: {value: 0}});
-    this.air = shader(AIR, {...u, ...this.t, uShadowIn: s.in.uShadow, uShadowOut: s.out.uShadow, uSunIn: s.in.uSun, uSunOut: s.out.uSun, uSunInC: s.in.uSunC, uSunOutC: s.out.uSunC, uSkyAir: U.uHazeC, uLampC: U.uLampC, uGlow: {value: new V3()}, uFlash: U.uFlash, uLamps: {value: stage.lamps}, uAir: {value: new V4()}, uAir2: {value: new V4()}, uField: {value: new V4(0, 0, 1, 1)}, uTime: U.uTime, uClear: {value: 0}, MARCH: {value: 20}});
+    this.air = shader(AIR, {...u, ...this.t, uShadowIn: s.in.uShadow, uShadowOut: s.out.uShadow, uSunIn: s.in.uSun, uSunOut: s.out.uSun, uSunInC: s.in.uSunC, uSunOutC: s.out.uSunC, uSkyAir: U.uHazeC, uLampC: U.uLampC, uGlow: {value: new V3()}, uFlash: U.uFlash, uLamps: {value: stage.lamps}, uAir: {value: new V4()}, uAir2: {value: new V4()}, uField: {value: new V4(0, 0, 1, 1)}, uTime: U.uTime, uClear: {value: 0}, tVeil: tex(), uVeil: {value: 0}, uCells: {value: new V4(1, 1, 1, 1)}, uAt: {value: new V4(0, 0, 0, 1)}, MARCH: {value: 20}});
     this.join = shader(JOIN, {...u, ...this.t, uEnvIn: s.in.uEnv, uEnvOut: s.out.uEnv, uRoomA: {value: ROOM[0]}, uRoomB: {value: ROOM[1]}, uProbeIn: s.in.uProbe, uUse: {value: new V3()}});
     this.taa = shader(TAA, {tNow: tex(), tWas: tex(), tMove: this.t.tMove, tDepth: this.t.tDepth, uIn: {value: new V2()}, uOut: {value: new V2()}, uShake: {value: new V2()}, uKeep: {value: 0}});
     this.shrink = shader(SHRINK, {t: tex(), px: {value: new V2()}, first: {value: 0}}); this.grow = shader(GROW, {t: tex(), u: tex(), px: {value: new V2()}, k: {value: .5}});
     this.focus = {value: new V4(5, 1, 1, 0)}; this.blur = shader(BLUR, {t: tex(), tLow: this.t.tLow, uFocus: this.focus, px: {value: new V2()}, uFrame: {value: 0}, TAPS: {value: 32}});
     this.print = shader(PRINT, {tColour: tex(), tBlur: tex(), tBloom: tex(), tFlare: tex(), tMove: this.t.tMove, tLow: this.t.tLow, tDepth: this.t.tDepth, uClip: u.uClip, uTube: stage.screenU.uTube, uPic: stage.screenU.uPic, uBow: stage.screenU.uBow, uMotes: stage.screenU.uMotes, uScreenC: {value: new V3()}, uDim: {value: new V2(.88, .55)}, uLean: {value: new V3(.115, -.05, -.015)}, uSunInC: s.in.uSunC, uGleam: {value: new V4()}, tAir: this.t.tAir, uGame: stage.screenU.uGame, uLut: tex(), uLutB: tex(), uStock: {value: 0}, uDust: stage.screenU.uDust, uEnvIn: s.in.uEnv, uRoomA: {value: ROOM[0]}, uRoomB: {value: ROOM[1]}, uProbeIn: s.in.uProbe, uLamps: {value: stage.lamps}, uLampC: U.uLampC, uRoomC: {value: new V3()}, uOut: {value: new V2()}, uIn: {value: new V2()}, uLens: {value: new V4()}, uShow: {value: new V4(1, .035, 0, .35)}, uFx: {value: new V4()}, uRay: U.uRay, uEye: U.uEye, uTint: {value: new V3(1, 1, 1)}, uExpose: {value: 1}, uTime: U.uTime, uFrame: {value: 0}});
-    this.daze = shader(DAZE, {t: tex(), uDaze: {value: new V4()}, uLids: {value: new V2()}, uOut: {value: new V2()}, uTime: U.uTime}); this.dress(day); this.empty = new T.Camera(); this.copy = shader(COPY, {t: tex()});
+    this.daze = shader(DAZE, {t: tex(), uDaze: {value: new V4()}, uDark: {value: 0}, uOut: {value: new V2()}, uTime: U.uTime}); this.dress(day); this.empty = new T.Camera(); this.copy = shader(COPY, {t: tex()});
   }
   stock(name) { return this.stocks[name] ||= lut(WEATHER[name].stock); }
   // the air, the lens and the film stock follow the weather
@@ -223,13 +224,13 @@ export class Film {
     S.aim(eye, vp); R.setRenderTarget(this.P); R.setClearColor(0, 1); R.clear(); R.render(S.scene, this.empty); mark('scene'); pass(R, this.apart, this.G);
     pass(R, this.low, this.lowT); if (use.ao) { pass(R, this.ao, this.aoT); mark('ao'); } if (use.ssr) { this.ssr.uniforms.uVP0.value.copy(eye.vp); pass(R, this.ssr, this.ssrT); const [x, y] = this.calm, e = this.settle.uniforms; e.t.value = this.ssrT.texture; e.tOld.value = y.texture; e.uKeep.value = this.keep && this.held ? .92 : 0; this.held = 1; pass(R, this.settle, x); this.t.tSSR.value = x.texture; this.calm = [y, x]; mark('ssr'); } else this.held = 0; if (use.air) { pass(R, this.air, this.airT); mark('air'); }
     pass(R, this.join, this.L); R.setRenderTarget(this.L); R.render(S.late, this.empty);
-    if (S.front.visible) { this.copy.uniforms.t.value = this.L.texture; pass(R, this.copy, this.M); S.seen.value = this.M.texture; R.setRenderTarget(this.L); R.render(S.front, this.empty); } mark('join'); // the windows to the street show the finished picture of the room
+    if (S.front.visible) { this.copy.uniforms.t.value = this.L.texture; pass(R, this.copy, this.M); S.seen.value = this.M.texture; S.haze.value = this.airT.texture; S.hazy.value = +use.air; R.setRenderTarget(this.L); R.render(S.front, this.empty); } mark('join'); // the windows to the street show the finished picture of the room
     if (this.glass?.on) { this.glass.draw(this, eye); mark('glass'); }
     const [a, b] = this.hist, t = this.taa.uniforms; t.tNow.value = this.L.texture; t.tWas.value = b.texture; t.uIn.value.set(w, h); t.uOut.value.set(W, H); t.uShake.value.set(j[0], j[1]); t.uKeep.value = this.keep; this.keep = 1; pass(R, this.taa, a); this.hist = [b, a]; mark('taa');
     let a0 = a; if (this.bits) { this.copy.uniforms.t.value = a.texture; pass(R, this.copy, this.M); for (const m of this.bits.children) m.material.uniforms.uVP.value = eye.vp; R.setRenderTarget(this.M); R.render(this.bits, this.empty); a0 = this.M; mark('bits'); }
     const c = this.chain, q = this.shrink.uniforms; c.forEach((to, i) => { const from = i ? c[i - 1] : a0; q.t.value = from.texture; q.px.value.set(1 / from.width, 1 / from.height); q.first.value = i ? 0 : 1; pass(R, this.shrink, to); });
     if (use.blur) { const x = this.blur.uniforms; x.t.value = c[0].texture; x.px.value.set(2 / W, 2 / H); x.uFrame.value = n % 64; pass(R, this.blur, this.blurT); }
     const g = this.grow.uniforms; let big = c.at(-1); for (let i = c.length - 2; i >= 0; i--) { g.t.value = big.texture; g.u.value = c[i].texture; g.px.value.set(1 / big.width, 1 / big.height); g.k.value = i ? .62 : .75; pass(R, this.grow, this.up[i]); big = this.up[i]; } mark('lens');
-    const p = this.print.uniforms; p.tColour.value = a0.texture; p.tBlur.value = this.blurT.texture; p.tBloom.value = big.texture; p.tFlare.value = this.up[Math.min(2, this.up.length - 2)].texture; p.uOut.value.set(W, H); p.uIn.value.set(w, h); p.uExpose.value = expose; p.uShow.value.z = use.shutter ? shutter : 0; p.uFrame.value = n % 64; const z = this.daze.uniforms, hazy = z.uDaze.value.x > 1e-4 || z.uLids.value.x > 0 || z.uLids.value.y > 0; if (hazy && (!this.seen || this.seen.width !== W || this.seen.height !== H)) { this.seen?.dispose(); this.seen = target(W, H, {type: T.UnsignedByteType, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true}); } pass(R, this.print, hazy ? this.seen : null); if (hazy) { z.t.value = this.seen.texture; z.uOut.value.set(W, H); pass(R, this.daze, null); } mark('print');
+    const p = this.print.uniforms; p.tColour.value = a0.texture; p.tBlur.value = this.blurT.texture; p.tBloom.value = big.texture; p.tFlare.value = this.up[Math.min(2, this.up.length - 2)].texture; p.uOut.value.set(W, H); p.uIn.value.set(w, h); p.uExpose.value = expose; p.uShow.value.z = use.shutter ? shutter : 0; p.uFrame.value = n % 64; const z = this.daze.uniforms, hazy = z.uDaze.value.x > 1e-4 || z.uDark.value > 0; if (hazy && (!this.seen || this.seen.width !== W || this.seen.height !== H)) { this.seen?.dispose(); this.seen = target(W, H, {type: T.UnsignedByteType, minFilter: T.LinearMipmapLinearFilter, generateMipmaps: true}); } pass(R, this.print, hazy ? this.seen : null); if (hazy) { z.t.value = this.seen.texture; z.uOut.value.set(W, H); pass(R, this.daze, null); } mark('print');
   }
 }

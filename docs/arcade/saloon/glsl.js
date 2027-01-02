@@ -49,6 +49,13 @@ export const SEAL = `vec4 o0, o1, o2; layout(location = 0) out highp uvec4 seale
 void seal() { uint r = uint(clamp(o1.z, 0., 1.) * 255. + .5), s = o1.w < 0. ? 0u : 1u + uint(sqrt(clamp(o1.w, 0., 1.)) * 254. + .5); vec3 c = min(o0.rgb, vec3(6e4)); sealed = uvec4(packHalf2x16(c.rg), packHalf2x16(vec2(c.b, 0)) & 0xffffu | r << 16 | s << 24, packSnorm2x16(o1.xy), packHalf2x16(o2.xy)); }`;
 export const OPEN = `uniform highp usampler2D t; vec3 colourOf(uvec4 a) { return vec3(unpackHalf2x16(a.x), unpackHalf2x16(a.y).x); }`;
 
+// Lying snow. aD: how much of it there is at this point when all of it is there (stage.js)
+export const LYING = `#ifdef PACKED
+in float aD; float lie(vec2 q) { vec2 i = floor(q), f = fract(q); f = f * f * (3. - 2. * f); vec4 h = fract(sin(vec4(dot(i, vec2(127.1, 311.7)), dot(i + vec2(1, 0), vec2(127.1, 311.7)), dot(i + vec2(0, 1), vec2(127.1, 311.7)), dot(i + 1., vec2(127.1, 311.7)))) * 43758.5453); return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y); }
+#endif
+`, PACKING = `#ifdef PACKED
+  float own = 1. - (1. - uDeepSnow) * (1.06 + 1.1 * lie(p.xz * 2.7 + p.y * 3.)); if (uDeepSnow > 1.) own = 1. + (uDeepSnow - 1.) * (.6 + .8 * lie(p.xz * 1.9 + 7.)); own = max(own, -.12); p.y -= (1. - own) * aD; // the first of it lies in patches, and so does the last
+`;
 export const VERTEX = `
 precision highp float; precision highp int;
 in vec4 aP; in vec2 aN, aU;
@@ -65,10 +72,10 @@ uniform vec4 uBox; uniform mat4 modelMatrix, uVP, uWas, uMoved;
 #ifdef KEYS
 uniform highp sampler2D uKeys; uniform vec2 uKey; out vec4 vKey; // how bright, and where on the key: across, along, up
 #endif
-#ifdef SNOWY
+#if defined(SNOWY) || defined(PACKED)
 uniform float uDeepSnow;
 #endif
-#ifdef PAPER
+${LYING}#ifdef PAPER
 in vec4 aO; out float vPart; // where it was a frame ago; which piece of it
 #endif
 #ifdef HELD
@@ -82,7 +89,9 @@ void main() {
   { float i = floor(p.x / uKey.x - uKey.y); vec3 k = texelFetch(uKeys, ivec2(clamp(int(i), 0, 63), int(uKey.y * 2.)), 0).rgb; vKey = vec4(k.z, fract(p.x / uKey.x - uKey.y), p.z, p.y); p0.y -= sin(k.y) * p.z; p.yz = vec2(p.y - sin(k.x) * p.z, p.z); n0 = normalize(n0 + vec3(0., 0., k.x * n0.y)); }
 #endif
 #ifdef SNOWY
-  p.y -= (1. - uDeepSnow) * (SNOWY); p0 = p; // it sinks into what it lies on
+  p.y -= SNOWY; p0 = p; // it is buried
+#endif
+${PACKING}  n0 = normalize(n0 * vec3(max(own, .05), 1., max(own, .05))); p0 = p;
 #endif
 #ifdef PAPER
   p0.xyz = aO.xyz; vPart = aO.w;

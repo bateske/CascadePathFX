@@ -19,7 +19,11 @@ function world(c) {
     let x = c.N[i * 2] / 32767, y = c.N[i * 2 + 1] / 32767; const z = 1 - Math.abs(x) - Math.abs(y); if (z < 0) [x, y] = [(1 - Math.abs(y)) * (x < 0 ? -1 : 1), (1 - Math.abs(x)) * (y < 0 ? -1 : 1)];
     p.set(x, y, z).normalize().applyMatrix3(R).normalize().toArray(N, i * 3);
   }
-  return {P, N};
+  // The fall of the piano is seen from both sides, but from each in one place only: the back of it lies against a board while
+  // it stands open, where no light comes. So that side gets the light it has when it is shut (touch.js turns it this far).
+  // For everything else it stands open: only what is lit moves, not what throws shadows.
+  const stands = {P, N}; if (c.node === 'fall' && c.kind === 'L') { stands.P = P.slice(); stands.N = N.slice(); const shut = M.clone().multiply(new THREE.Matrix4().makeRotationX(Math.PI / 2 + .20)).multiply(M.clone().invert()), S = new THREE.Matrix3().getNormalMatrix(shut), front = new V3(0, Math.sin(.16), Math.cos(.16)).transformDirection(M); for (let i = 0; i < n; i++) if (p.fromArray(N, i * 3).dot(front) < -.5) { p.applyMatrix3(S).normalize().toArray(N, i * 3); p.fromArray(P, i * 3).applyMatrix4(shut).toArray(P, i * 3); } }
+  return {P, N, stands};
 }
 const made = chunks.map(c => ({c, ...world(c)}));
 
@@ -29,8 +33,8 @@ const strip = (a, w) => { const n = a.length / w, H = Math.ceil(n / 2048), d = n
 // The boards of the machine and the lump of gold they turn into (nugget.mjs) are never there at the same time.
 function solidWorld(loose, gold) {
 const pos = [], nor = [], col = [], idx = [];
-for (const {c, P, N} of made) {
-  if (c.when && c.when !== (gold ? 'gold' : 'wood') || c.node === 'shade' || c.loose && !loose) continue;
+for (const {c, stands: {P, N}} of made) {
+  if (c.when && c.when !== (gold ? 'gold' : 'wood') || c.loose && !loose) continue;
   const k = pos.length / 3; for (let i = 0; i < P.length; i++) { pos.push(P[i]); nor.push(N[i]); }
   for (let i = 0; i < c.verts; i++) { const w = c.P[i * 4 + 3], m = mats[w & 63], t = (w >> 10) / 31; for (let j = 0; j < 3; j++) col.push(Math.min(.82, m.mean[j] * t)); }
   for (const i of c.index) idx.push(i + k);
@@ -55,7 +59,7 @@ const lay = new THREE.RawShaderMaterial({glslVersion: THREE.GLSL3, side: THREE.D
   fragmentShader: `precision highp float; in vec3 P, N; layout(location = 0) out vec4 a; layout(location = 1) out vec4 b; void main() { a = vec4(P, 1); b = vec4(normalize(N), 1); }`});
 function spread(atlas) {
   const t = rt(MAP, MAP, 2); renderer.setRenderTarget(t); renderer.setClearColor(0, 0); renderer.clear();
-  scene.clear(); for (const {c, P, N} of made) if (c.kind === 'L' && c.atlas === atlas && c.node !== 'shade') { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.BufferAttribute(N, 3)); q.setAttribute('uv', new THREE.BufferAttribute(c.L, 2, true)); q.setIndex(new THREE.BufferAttribute(c.index, 1)); const m = new THREE.Mesh(q, lay); m.frustumCulled = false; scene.add(m); }
+  scene.clear(); for (const {c, P, N} of made) if (c.kind === 'L' && c.atlas === atlas) { const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.BufferAttribute(N, 3)); q.setAttribute('uv', new THREE.BufferAttribute(c.L, 2, true)); q.setIndex(new THREE.BufferAttribute(c.index, 1)); const m = new THREE.Mesh(q, lay); m.frustumCulled = false; scene.add(m); }
   for (const [x, y] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0], [-.5, -.5], [.5, .5], [0, 0]]) { lay.uniforms.jog.value.set(x / MAP, y / MAP); renderer.setRenderTarget(t); renderer.render(scene, cam); }
   return {a: t.textures[0], b: t.textures[1], w: MAP, h: MAP};
 }
@@ -156,7 +160,7 @@ for (const atlas of Q.get('only') ? [] : ['in', 'out']) {
   }
 }
 { // the small pieces: five colours for every corner, as square roots
-  const list = made.filter(m => m.c.kind === 'V' && m.c.node !== 'shade'), out = {};
+  const list = made.filter(m => m.c.kind === 'V'), out = {};
   for (const [inside, loose, gold] of [[true, false], [false, false], [true, true], ...(goldWorld ? [[true, false, true]] : [])]) {
     stand(gold ? goldWorld : loose ? wholeWorld : fixedWorld); const some = list.filter(m => (m.c.atlas === 'in') === inside && !!m.c.loose === loose && (m.c.when === 'gold') === !!gold), where = corners(some), got = []; for (let k = 0; k < (inside ? 5 : 3); k++) got.push((await light(where, k, inside, Math.max(128, SPP * 2)))[0]);
     // corners that lie in one place and look one way are one corner: the middle of a button is where fifty of them meet

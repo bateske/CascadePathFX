@@ -207,10 +207,11 @@ def three(p):
     for t, x, dy in (('stick', 170, -6), ('bell', 440, 78), ('A, red', 640, 86), ('B, green', 800, 28)):
         p.line(t, L + x, top + dy, 30, 'bold')
     y = top + 392
-    for t in ('**The stick** (arrow keys) chooses & aims. On the road, __up__ unrolls the map, __left__ or __right__ walks you round the wagon, and __down__, held, only looks at the country: no day passes while you gaze.',
-              '**A, the red one** (A or Z) means yes. It buys, shoots & turns the page. Hold it on the road & the team steps out at double pace.',
+    for t in ('**The stick** (arrow keys) chooses & aims. On the road, __up__ unrolls the map, __left__ or __right__ walks you round the wagon, and __down__, held, only looks at the country: no day passes.',
+              '**A, the red one** (A or Z) means yes. It buys, shoots & turns the page. Held on the road, it doubles the pace.',
               '**B, the green one** (B or X) means whoa: make camp, or go back. On the title page it opens the machine’s own field guide. Either one skips a picture show.',
-              '**The bell** (P) stops the clock and opens this book. M hushes everything, F brings the glass up close. The right button of a mouse, held, turns your head a little. The keys are cut into the board.',
+              '**The bell** (P) stops the clock and opens this book. M hushes everything. The right button of a mouse, held, turns your head a little. The keys are cut into the board.',
+              '**Two quick taps on the glass** (F) bring the game right up to your nose, & one tap anywhere sets you back on your feet.',
               '**The title page** hides four doors: up, the ten best; left, the picture show; right, the songbook; down, silence.'):
         y = p.text(t, y, size=34, lead=1.33) + 9
     y = p.text('**Your trip is written down** at every landmark, and when you choose Save in camp. One trip at a time, in this browser only, whatever a browser is. A new party takes the old one’s place at the store.', y + 2, size=34, lead=1.33) + 16
